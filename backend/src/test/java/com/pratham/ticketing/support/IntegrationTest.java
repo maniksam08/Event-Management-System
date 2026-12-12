@@ -1,6 +1,7 @@
 package com.pratham.ticketing.support;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pratham.ticketing.auth.AdminAccountInitializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -35,6 +36,9 @@ public abstract class IntegrationTest {
     @Autowired
     protected JdbcTemplate jdbc;
 
+    @Autowired
+    private AdminAccountInitializer adminAccount;
+
     @BeforeEach
     void cleanDatabase() {
         List<String> tables = jdbc.queryForList("""
@@ -56,5 +60,24 @@ public abstract class IntegrationTest {
 
     protected ResultActions login(String email, String password) throws Exception {
         return send(post("/api/auth/login"), Map.of("email", email, "password", password));
+    }
+
+    /** Registers a regular user and returns their bearer token. */
+    protected String userToken(String email) throws Exception {
+        return tokenFrom(register("Test User", email, "s3cret-pass"));
+    }
+
+    /** Creates the configured admin account (if missing) and returns its bearer token. */
+    protected String adminToken() throws Exception {
+        adminAccount.run(null);
+        return tokenFrom(login("admin@ticketing.test", "admin-pass-123"));
+    }
+
+    protected static String bearer(String token) {
+        return "Bearer " + token;
+    }
+
+    private String tokenFrom(ResultActions response) throws Exception {
+        return json.readTree(response.andReturn().getResponse().getContentAsString()).get("token").asText();
     }
 }
