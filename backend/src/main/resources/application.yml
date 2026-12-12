@@ -35,3 +35,8 @@ management:
     health:
       probes:
         enabled: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}   # deliberately no default: the app refuses to start without one
+    ttl: ${JWT_TTL:PT2H}

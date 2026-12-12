@@ -3,3 +3,7 @@ spring:
     url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/ticketing_test}
     username: ${TEST_DB_USERNAME:ticketing}
     password: ${TEST_DB_PASSWORD:ticketing}
+
+app:
+  jwt:
+    secret: test-only-secret-that-is-at-least-32-bytes-long
