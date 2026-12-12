@@ -35,6 +35,7 @@ export function hasAnyFilter(filters: SearchFilters): boolean {
 
 export function SearchForm({ onSearch }: { onSearch: (filters: SearchFilters) => void }) {
   const [form, setForm] = useState<FormState>(EMPTY)
+  const [showAll, setShowAll] = useState(false) // small screens show only the name search until asked
   const set = (field: keyof FormState) => (e: { target: { value: string } }) => setForm({ ...form, [field]: e.target.value })
 
   function submit(e: FormEvent) {
@@ -50,6 +51,7 @@ export function SearchForm({ onSearch }: { onSearch: (filters: SearchFilters) =>
   return (
     <form onSubmit={submit} role="search" className="bg-paper mb-8 grid gap-4 rounded-2xl p-5 sm:grid-cols-2 lg:grid-cols-4">
       <TextField label="Event name" value={form.name} onChange={set('name')} placeholder="e.g. summit" />
+      <div className={`${showAll ? 'contents' : 'hidden'} lg:contents`}>
       <TextField label="Venue" value={form.venue} onChange={set('venue')} placeholder="e.g. stadium" />
       <SelectField label="Category" value={form.category} onChange={set('category')}>
         <option value="">Any category</option>
@@ -61,10 +63,15 @@ export function SearchForm({ onSearch }: { onSearch: (filters: SearchFilters) =>
       </div>
       <TextField label="From" type="date" value={form.fromDate} onChange={set('fromDate')} />
       <TextField label="To" type="date" value={form.toDate} onChange={set('toDate')} />
-      <div className="flex items-end gap-3 sm:col-span-2">
+      </div>
+      <div className="flex flex-wrap items-end gap-3 sm:col-span-2">
         <button type="submit" className="bg-ink rounded-lg px-6 py-2.5 font-semibold text-white">Search</button>
         <button type="button" onClick={clear} className="text-ink-soft px-2 py-2.5 font-semibold underline-offset-4 hover:underline">
           Clear filters
+        </button>
+        <button type="button" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}
+                className="text-ink-soft ml-auto px-2 py-2.5 font-semibold lg:hidden">
+          {showAll ? 'Fewer filters' : 'More filters'}
         </button>
       </div>
     </form>

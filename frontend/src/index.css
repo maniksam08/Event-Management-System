@@ -38,6 +38,7 @@
     grid-template-columns: 1fr;
     background: var(--color-paper);
     border-radius: 14px;
+    overflow: hidden; /* rounds the stub's corners and cuts the edge notches into half circles */
   }
   .ticket-stub {
     position: relative;

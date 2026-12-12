@@ -23,10 +23,10 @@ export function BookingRow({ booking, onCancel }: Props) {
           <span>{booking.tickets} {plural(booking.tickets, 'ticket', 'tickets')}</span>
           <span className="font-semibold">{formatPrice(booking.totalPrice)}</span>
         </p>
-        <div className="ml-auto w-36 text-right">
+        <div className="ml-auto text-right">
           {booking.cancellable ? (
             <button type="button" onClick={() => onCancel(booking)}
-                    className="border-ink rounded-lg border px-4 py-2 font-semibold hover:bg-ground">
+                    className="border-ink rounded-lg border px-4 py-2 font-semibold whitespace-nowrap hover:bg-ground">
               Cancel booking
             </button>
           ) : (
