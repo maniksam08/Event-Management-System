@@ -1,0 +1,95 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { ApiError } from '../api/client'
+import { anEvent } from '../test/fixtures'
+import { admin, fakeApi, renderPage } from '../test/renderPage'
+import { AdminPage } from './AdminPage'
+
+const concert = anEvent({ id: 1, code: 'ARJ-01', startsAt: '2099-03-10T14:00:00Z', seatsAvailable: 20 })
+
+async function fillNewEvent() {
+  await userEvent.type(screen.getByLabelText('Event code'), 'JAVA-01')
+  await userEvent.type(screen.getByLabelText('Name'), 'Java Summit')
+  await userEvent.type(screen.getByLabelText('Venue'), 'Bangalore International Centre')
+  await userEvent.selectOptions(screen.getByLabelText('Category'), 'CONFERENCE')
+  await userEvent.type(screen.getByLabelText('Starts at'), '2099-05-01T10:00')
+  await userEvent.type(screen.getByLabelText('Ticket price (₹)'), '4999')
+  await userEvent.type(screen.getByLabelText('Seats'), '300')
+}
+
+describe('AdminPage', () => {
+  it('adds a new event', async () => {
+    const api = fakeApi()
+    api.listEvents.mockResolvedValue([])
+    api.createEvent.mockResolvedValue(anEvent({ id: 5, name: 'Java Summit' }))
+    renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New event' }))
+    await fillNewEvent()
+    await userEvent.click(screen.getByRole('button', { name: 'Add event' }))
+
+    expect(api.createEvent).toHaveBeenCalledWith({
+      code: 'JAVA-01', name: 'Java Summit', venue: 'Bangalore International Centre', category: 'CONFERENCE',
+      startsAt: new Date('2099-05-01T10:00').toISOString(), ticketPrice: 4999, seatsAvailable: 300,
+    })
+    expect(await screen.findByRole('status')).toHaveTextContent('Added Java Summit.')
+  })
+
+  it("shows the server's reason, e.g. a duplicate event code", async () => {
+    const api = fakeApi()
+    api.listEvents.mockResolvedValue([])
+    api.createEvent.mockRejectedValue(new ApiError(409, 'Event code JAVA-01 is already in use'))
+    renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New event' }))
+    await fillNewEvent()
+    await userEvent.click(screen.getByRole('button', { name: 'Add event' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Event code JAVA-01 is already in use')
+  })
+
+  it('edits an event without touching its seats', async () => {
+    const api = fakeApi()
+    api.listEvents.mockResolvedValue([concert])
+    api.updateEvent.mockResolvedValue({ ...concert, venue: 'New Venue' })
+    renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Arijit Singh Live' }))
+    expect(screen.queryByLabelText('Seats')).not.toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Venue'))
+    await userEvent.type(screen.getByLabelText('Venue'), 'New Venue')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(api.updateEvent).toHaveBeenCalledWith(1, expect.objectContaining({ venue: 'New Venue', code: 'ARJ-01' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved Arijit Singh Live.')
+  })
+
+  it('adds seats to an event', async () => {
+    const api = fakeApi()
+    api.listEvents.mockResolvedValue([concert])
+    api.addSeats.mockResolvedValue({ ...concert, seatsAvailable: 70 })
+    renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add seats to Arijit Singh Live' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Seats to add'), '50')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add seats' }))
+
+    expect(api.addSeats).toHaveBeenCalledWith(1, 50)
+    expect(await screen.findByRole('status')).toHaveTextContent('Arijit Singh Live now has 70 seats available.')
+  })
+
+  it('deletes an event after confirmation, or explains why it cannot', async () => {
+    const api = fakeApi()
+    api.listEvents.mockResolvedValue([concert])
+    api.deleteEvent.mockRejectedValue(new ApiError(409, 'Event has 3 confirmed booking(s) and cannot be deleted'))
+    renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Arijit Singh Live' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete event' }))
+
+    expect(api.deleteEvent).toHaveBeenCalledWith(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Event has 3 confirmed booking(s) and cannot be deleted')
+  })
+})
