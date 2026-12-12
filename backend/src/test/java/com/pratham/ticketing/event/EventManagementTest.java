@@ -160,6 +160,34 @@ class EventManagementTest extends IntegrationTest {
         }
 
         @Test
+        void an_event_with_confirmed_bookings_cannot_be_deleted() throws Exception {
+            long id = createEvent(admin, event("ARJ-DEL-01"));
+            bookOneTicket(userToken("asha@example.com"), id);
+
+            mvc.perform(delete("/api/events/" + id).header("Authorization", bearer(admin)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("Event has 1 confirmed booking(s) and cannot be deleted"));
+        }
+
+        @Test
+        void an_event_whose_bookings_were_all_cancelled_can_be_deleted() throws Exception {
+            long id = createEvent(admin, event("ARJ-DEL-01"));
+            String asha = userToken("asha@example.com");
+            long bookingId = bookOneTicket(asha, id);
+            mvc.perform(post("/api/bookings/" + bookingId + "/cancel").header("Authorization", bearer(asha)))
+                    .andExpect(status().isOk());
+
+            mvc.perform(delete("/api/events/" + id).header("Authorization", bearer(admin)))
+                    .andExpect(status().isNoContent());
+        }
+
+        private long bookOneTicket(String token, long eventId) throws Exception {
+            String booked = send(post("/api/events/" + eventId + "/book").header("Authorization", bearer(token)),
+                    Map.of("tickets", 1)).andReturn().getResponse().getContentAsString();
+            return json.readTree(booked).get("id").asLong();
+        }
+
+        @Test
         void deleting_an_event_that_does_not_exist_is_not_found() throws Exception {
             mvc.perform(delete("/api/events/999999").header("Authorization", bearer(admin)))
                     .andExpect(status().isNotFound());
