@@ -19,6 +19,9 @@ public final class AuthDtos {
             @NotBlank @Size(min = 8, max = 72) String password) {
     }
 
+    public record LoginRequest(@NotBlank String email, @NotBlank String password) {
+    }
+
     public record UserResponse(Long id, String name, String email, Role role) {
         static UserResponse from(User user) {
             return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole());

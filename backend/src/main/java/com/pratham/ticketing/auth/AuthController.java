@@ -1,6 +1,7 @@
 package com.pratham.ticketing.auth;
 
 import com.pratham.ticketing.auth.AuthDtos.AuthResponse;
+import com.pratham.ticketing.auth.AuthDtos.LoginRequest;
 import com.pratham.ticketing.auth.AuthDtos.RegisterRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -24,5 +25,10 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 }
