@@ -71,6 +71,24 @@ public class Event {
         seatsAvailable += seats;
     }
 
+    /** Takes tickets from the seats available, or refuses without changing anything. */
+    public void reserveSeats(int tickets, Instant now) {
+        if (hasStartedBy(now)) {
+            throw new ConflictException("This event has already started, so it can no longer be booked");
+        }
+        if (seatsAvailable == 0) {
+            throw new ConflictException("This event is sold out");
+        }
+        if (tickets > seatsAvailable) {
+            throw new ConflictException("Only " + seatsAvailable + " seats are available");
+        }
+        seatsAvailable -= tickets;
+    }
+
+    public boolean hasStartedBy(Instant now) {
+        return !startsAt.isAfter(now);
+    }
+
     public Long getId() {
         return id;
     }

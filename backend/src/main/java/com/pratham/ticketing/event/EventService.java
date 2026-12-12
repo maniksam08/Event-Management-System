@@ -81,7 +81,7 @@ public class EventService {
         }
     }
 
-    static NotFoundException notFound(long id) {
+    public static NotFoundException notFound(long id) {
         return new NotFoundException("Event " + id + " not found");
     }
 
