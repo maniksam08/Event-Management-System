@@ -1,0 +1,275 @@
+# Stub: event ticket booking
+
+A full-stack ticket booking system for concerts, conferences, sports and theatre. Users register, browse and search upcoming events, book tickets and cancel their bookings. Admins add, edit and delete events and add seats.
+
+Built test-first: every feature started as a failing test, and the git history shows each red → green → refactor step.
+
+![Events page](docs/screenshots/02-events.png)
+
+| | |
+|---|---|
+| **Backend** | Java 21, Spring Boot 3.5 (Web, Security, Data JPA, Validation), PostgreSQL 16, Flyway |
+| **Auth** | JWT (HS256) issued and verified by Spring Security's OAuth2 resource server |
+| **Frontend** | React 19, TypeScript, Tailwind CSS 4, React Router, Vite |
+| **Tests** | JUnit 5 + MockMvc against a real PostgreSQL; Vitest + Testing Library |
+| **Delivery** | Docker (API + nginx), docker-compose, GitHub Actions CI/CD to GHCR |
+
+**Test results:** 79 backend tests (97.6% line, 94.3% branch coverage) and 57 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
+
+> **A note on the backend language.** The kata lists Node/TypeScript, Python or Ruby for the backend. I chose Java + Spring Boot on purpose: it is the stack I know best and the one named first in the job description. That let me spend the time on TDD discipline and design quality rather than on learning a framework. Everything else follows the brief.
+
+---
+
+## Contents
+
+1. [Run it](#run-it)
+2. [API](#api)
+3. [Business rules and where they are enforced](#business-rules-and-where-they-are-enforced)
+4. [Design decisions](#design-decisions)
+5. [How it was built (TDD)](#how-it-was-built-tdd)
+6. [Project structure](#project-structure)
+7. [CI/CD](#cicd)
+8. [Screenshots](#screenshots)
+9. [My AI usage](#my-ai-usage)
+
+---
+
+## Run it
+
+### Option A: everything in Docker
+
+```bash
+cp .env.example .env          # then set real values
+docker compose up --build     # http://localhost:3000
+```
+
+Sign in with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env` to manage events, or register a regular account. To load demo events:
+
+```bash
+API=http://localhost:3000 ADMIN_EMAIL=... ADMIN_PASSWORD=... scripts/seed-demo.sh
+```
+
+### Option B: run backend and frontend locally
+
+Requirements: Java 21, Maven 3.9+, Node 22+, PostgreSQL 16.
+
+```bash
+# 1. Databases (one for the app, one for tests)
+psql -U postgres -c "CREATE USER ticketing WITH PASSWORD 'ticketing';"
+psql -U postgres -c "CREATE DATABASE ticketing OWNER ticketing;"
+psql -U postgres -c "CREATE DATABASE ticketing_test OWNER ticketing;"
+#    or: docker compose up db   (then create ticketing_test the same way)
+
+# 2. API on :8080 (Flyway creates the schema on start)
+cd backend
+JWT_SECRET=$(openssl rand -base64 48) ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=admin-pass-123 mvn spring-boot:run
+
+# 3. Web app on :5173 (proxies /api to :8080)
+cd frontend
+npm ci
+npm run dev
+```
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `jdbc:postgresql://localhost:5432/ticketing`, `ticketing`, `ticketing` | Database connection |
+| `JWT_SECRET` | **none: required** | Token signing key, at least 32 characters. The app refuses to start without it, so production can never run with a known dev key. |
+| `JWT_TTL` | `PT2H` | Token lifetime |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | empty | The admin account created on startup (registration only ever creates regular users) |
+
+### Run the tests
+
+```bash
+cd backend && mvn verify       # needs the ticketing_test database; coverage in target/site/jacoco
+cd frontend && npm test        # or: npm run coverage
+```
+
+Override the test database with `TEST_DB_URL`, `TEST_DB_USERNAME` and `TEST_DB_PASSWORD`.
+
+---
+
+## API
+
+All endpoints except register and login need `Authorization: Bearer <token>`.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/api/auth/register` | anyone | `{name, email, password}` → `201 {token, expiresAt, user}` |
+| POST | `/api/auth/login` | anyone | `{email, password}` → `200 {token, expiresAt, user}` |
+| GET | `/api/events` | signed in | Upcoming events, soonest first |
+| GET | `/api/events/search` | signed in | Query: `name`, `venue` (partial, case-insensitive), `category`, `from`, `to` (ISO-8601 instants), `minPrice`, `maxPrice`. All optional and combined with AND; ranges include both ends. |
+| POST | `/api/events` | admin | `{code, name, venue, category, startsAt, ticketPrice, seatsAvailable}` |
+| PUT | `/api/events/{id}` | admin | Same fields minus `seatsAvailable` |
+| DELETE | `/api/events/{id}` | admin | `204`; `409` while the event has confirmed bookings |
+| POST | `/api/events/{id}/add-seats` | admin | `{seats}` |
+| POST | `/api/events/{id}/book` | signed in | `{tickets}` → `201` booking |
+| GET | `/api/bookings/me` | signed in | Own bookings, newest first, each with a `cancellable` flag |
+| POST | `/api/bookings/{id}/cancel` | booking owner | → updated booking |
+| GET | `/actuator/health` | anyone | Liveness/readiness for orchestrators |
+
+Every error has the same [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) shape:
+
+```json
+{ "status": 409, "title": "Conflict", "detail": "Only 3 seats are available" }
+{ "status": 400, "title": "Bad Request", "detail": "Some fields are invalid", "errors": { "code": "must be 3-20 letters, digits or dashes" } }
+```
+
+`400` invalid input · `401` not signed in / bad credentials · `403` not allowed · `404` not found · `409` conflicts with current state · `503` + `Retry-After` when an event is too busy to lock in time.
+
+---
+
+## Business rules and where they are enforced
+
+| Rule | Enforced in | Proved by |
+|---|---|---|
+| Event codes are unique (case-insensitive), on create and update | `EventService` check + DB `UNIQUE` (catches races) | `EventManagementTest` |
+| Tickets: whole number ≥ 1, not more than seats left; seats unchanged on failure | Bean Validation + Jackson refusing `2.5` and `"2"` + `Event.reserveSeats` | `BookingTicketsTest`, `EventTest` |
+| Past (started) events can't be booked | `Event.reserveSeats` | `EventTest`, `BookingTicketsTest` |
+| Booking stores user, event, tickets, total at booking-time price, time, status | `Booking.confirm` | `BookingTest`, `BookingTicketsTest` (price changed afterwards) |
+| Only the owner cancels, only before start, never twice; tickets go back | `Booking.cancel` | `BookingTest`, `CancelBookingTest` |
+| No overselling under concurrency | Event row lock (`SELECT … FOR UPDATE`) | `ConcurrentBookingTest`: 20 users, 5 seats, exactly 5 succeed |
+| A double cancel returns tickets once | Same event lock | `CancelBookingTest` |
+| Admin-only actions | `@PreAuthorize("hasRole('ADMIN')")` | 403/401 scenarios in each admin test |
+| Database as last line of defence | `CHECK (seats_available >= 0)`, `CHECK (tickets >= 1)`, etc. | Flyway migrations |
+
+Rules the brief left open, decided explicitly:
+
+- **Deleting a booked event** is refused while confirmed bookings exist, so nobody silently loses a paid booking.
+- **PUT doesn't change seats.** Seats move only through add-seats and bookings, so an edit can never undo a booking.
+- **Seat ceiling** of 1,000,000 per event keeps seat arithmetic away from integer overflow.
+
+---
+
+## Design decisions
+
+**Concurrency: one lock, one order.** Every change to an event (book, cancel, add seats, edit, delete) first takes that event's row lock, so changes to the same event happen one after another. Different events never block each other. Cancel looks up the booking's event id, locks the event, then reads the booking, so the read is always fresh. Because the lock order is always *event → booking*, deadlocks can't happen. Alternatives considered:
+
+- A conditional `UPDATE … WHERE seats >= n` is faster but moves the business rules into SQL.
+- Optimistic `@Version` turns contention into client retries.
+
+The lock keeps the rules in plain, unit-tested Java.
+
+**Waiting is bounded.** A stuck transaction must not make requests pile up. `SET LOCAL lock_timeout = '2s'` caps the wait, and a timeout becomes `503` with `Retry-After`. The standard JPA lock-timeout hint was tried first: Hibernate's PostgreSQL dialect silently ignores it, which the test caught (see commit `66f6aa3` → `f07eab2`).
+
+**Rules live in the domain.** `Event.reserveSeats`, `Booking.confirm` and `Booking.cancel` hold the rules and are unit-tested without Spring. Services coordinate transactions and repositories. Controllers only translate HTTP.
+
+**Time is injected.** A single `Clock` bean decides "now" for upcoming events, booking, cancelling and token expiry. The frontend refreshes its own "now" every 30 seconds, so a Book button turns into "Already started" on an open page.
+
+**Money and time types.** Money is `BigDecimal` / `NUMERIC(10,2)`, never floating point. Times are `Instant` / `TIMESTAMPTZ` in UTC, and the browser shows them in the viewer's time zone. Date-range search sends local days as UTC instants.
+
+**Security details:**
+- BCrypt hashing; passwords are capped at 72 characters, BCrypt's real limit.
+- Login gives the same message, and similar timing, for unknown emails and wrong passwords, so accounts can't be enumerated.
+- A `role` field sent to `/register` is ignored, so nobody can self-promote.
+- Stateless JWT; CSRF is off because no cookies are used.
+
+**SOLID, concretely:**
+- *Single responsibility:* controller, service and domain each do one job.
+- *Open/closed:* new failure types extend `ApiException` without touching the handler.
+- *Interface segregation:* event locking is its own small repository fragment.
+- *Dependency inversion:* the frontend's `createApi()` receives `fetch`, the token source and the 401 handler, so it is tested with no global mocks.
+- Package dependencies go one way (`booking → event`). The one cross-feature query is native SQL to avoid a package cycle.
+
+**Deliberately left out** (not required; listed so the trade-off is visible):
+- Pagination: lists are bounded to upcoming events.
+- Refresh tokens: 2-hour tokens, and the UI signs out on `401`.
+- Rate limiting: belongs in the gateway.
+- Admin views of past events.
+
+---
+
+## How it was built (TDD)
+
+The history has 38 commits: **16 RED → 16 GREEN, 3 REFACTOR**, plus scaffold, a UI polish pass and delivery.
+
+```bash
+git log --oneline --reverse          # the whole journey
+git log --oneline --grep='\[RED\]'   # every failing-test commit
+```
+
+- Each `[RED]` commit adds tests only, and its message records the actual failing run (e.g. *"4 tests, 3 failures (403…), 1 error (no users table)"*).
+- Each `[GREEN]` commit makes them pass and records the passing run.
+- `[REFACTOR]` commits change structure with all tests passing.
+
+Tests are written as **scenarios** in plain language (`@DisplayName("Feature: a user cancels a booking")`, methods such as `a_booking_cannot_be_cancelled_twice`), so the test report reads as a specification.
+
+Places where a test changed the design, all recorded in the commit messages:
+
+- `Event.book()` would have created a package cycle, so it became `Event.reserveSeats()` + `Booking.confirm()`.
+- Both concurrency tests were checked by temporarily removing the lock: the race test then lets more than 5 bookings through, and the double-cancel test failed 3 out of 3 runs.
+- The lock-timeout test first hung the build (a thread blocked in a JDBC read can't be interrupted) and was rewritten to fail cleanly.
+- A frontend empty-state test encoded wrong copy and was split into two scenarios.
+
+---
+
+## Project structure
+
+```
+backend/
+  src/main/java/com/pratham/ticketing/
+    auth/        register, login, JWT issuing, admin bootstrap
+    event/       Event aggregate, search specifications, row locking
+    booking/     Booking aggregate, book / list / cancel
+    common/      ApiException family + one RFC 7807 handler
+    config/      security, JWT and clock configuration
+  src/main/resources/db/migration/   V1 users, V2 events, V3 bookings
+  src/test/java/...                  scenario tests (same packages) + support/
+frontend/
+  src/api/         typed client + response types
+  src/auth/        session storage and auth/API context
+  src/components/  EventTicket, BookingDialog, BookingRow, forms, dialogs, guards
+  src/pages/       Login, Register, Events, My bookings, Admin
+  src/lib/         booking rules, formatting, hooks
+docs/              test report and screenshots
+scripts/           demo data
+```
+
+---
+
+## CI/CD
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+1. **Backend:** `mvn verify` against a PostgreSQL 16 service container; test and coverage reports uploaded as artifacts.
+2. **Frontend:** `npm ci`, typecheck, tests with coverage, production build.
+3. **Images:** both Docker images are built. On `main`, and only after jobs 1 and 2 pass, they are pushed to GitHub Container Registry tagged `latest` and the commit SHA.
+
+Runtime resilience:
+- graceful shutdown;
+- readiness and liveness probes with Docker healthchecks;
+- containers restart on failure and start in dependency order;
+- non-root API container with the heap sized from the container limit;
+- bounded DB connection and lock waits;
+- nginx serves the frontend and proxies `/api`, so the browser sees one origin and needs no CORS.
+
+---
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Sign in](docs/screenshots/01-sign-in.png) | ![Booking dialog](docs/screenshots/03-booking-dialog.png) |
+| Sign in | Choosing tickets: the total updates live |
+| ![Search](docs/screenshots/04-search-after-booking.png) | ![My bookings](docs/screenshots/05-my-bookings.png) |
+| Search by venue, after a booking | My bookings: a cancelled and an active booking |
+| ![Admin](docs/screenshots/07-admin.png) | ![Duplicate code](docs/screenshots/08-admin-duplicate-code.png) |
+| Admin: manage events | Admin: a duplicate event code is refused |
+
+<img src="docs/screenshots/06-events-mobile.png" alt="Events on a phone" width="260">
+
+---
+
+## My AI usage
+
+**Tool:** Claude (Anthropic), model Claude Opus 5.5, in the Claude app with its code-execution workspace. Every commit made with it carries a `Co-Authored-By: Claude` trailer. The full, unedited session is in [`prompts/`](prompts/).
+
+**How I used it:**
+
+- **Reading the brief:** I shared the assessment and job description PDFs and set the constraints: TDD, scenario-based tests, SOLID, nothing beyond the brief, production-grade delivery. It pointed out that Java isn't on the kata's tech list before writing any code. I chose Java anyway, for the reasons given at the top.
+- **Pair-programming the TDD cycles:** for each feature it drafted the failing scenarios first, ran them to show the failure, committed them as `[RED]`, then wrote the implementation and committed `[GREEN]` with the real test output.
+- **Design trade-offs:** we compared locking strategies (row lock, conditional update, optimistic versioning), the lock-timeout approach, and the package structure. The reasoning is recorded in the commit messages and the design section above.
+- **Verification:** it checked the concurrency tests by temporarily removing the locks, ran the full stack in a headless browser to take the screenshots, and fixed the layout problems they showed.
+
+**Reflection:**
+
+*[Pratham: replace this paragraph with your own reflection: what the AI sped up, where you had to steer or correct it, what you would do differently. The assessment asks for your view, and you'll be asked about it in the interview.]*

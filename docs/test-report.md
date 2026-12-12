@@ -1,0 +1,286 @@
+# Test report
+
+Generated from the actual result files of a local run (`mvn verify` against PostgreSQL 16, `vitest run --coverage`). CI produces the same reports as downloadable artifacts on every push.
+
+| Suite | Tests | Passed | Failed | Line coverage | Branch coverage |
+|---|---|---|---|---|---|
+| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 79 | 79 | 0 | 97.6% | 94.3% |
+| Frontend (Vitest, Testing Library) | 57 | 57 | 0 | 85.4% | 78.1% |
+
+Backend suite time: 35s (includes three concurrency tests and one deliberate 2-second lock timeout).
+
+## Backend scenarios
+
+<details><summary><b>HealthCheckTest</b> (1/1 passed)</summary>
+
+- ✅ health endpoint is public and reports up when database is reachable
+
+</details>
+
+<details><summary><b>Feature: the admin account</b> (3/3 passed)</summary>
+
+- ✅ restarting the application does not create a second admin
+- ✅ nobody can make themselves admin through registration
+- ✅ the configured admin account is created at startup and can log in
+
+</details>
+
+<details><summary><b>Feature: a registered user logs in</b> (5/5 passed)</summary>
+
+- ✅ an unknown email gets the same answer as a wrong password
+- ✅ correct credentials return a token
+- ✅ missing credentials are a bad request
+- ✅ a wrong password is rejected without saying which part was wrong
+- ✅ email letter case does not matter
+
+</details>
+
+<details><summary><b>Feature: a visitor registers an account</b> (4/4 passed)</summary>
+
+- ✅ an email that is already registered is rejected regardless of letter case
+- ✅ invalid details are rejected with a reason for each field
+- ✅ a new visitor gets a user account and a token
+- ✅ the password is never stored in plain text
+
+</details>
+
+<details><summary><b>Booking (domain rules)</b> (6/6 passed)</summary>
+
+- ✅ it cannot be cancelled once the event has started
+- ✅ nobody else can cancel it
+- ✅ it cannot be cancelled twice
+- ✅ the owner cancelling marks it cancelled and returns the tickets
+- ✅ confirming records who booked how many tickets when and the price paid
+- ✅ no booking is made when the event refuses the seats
+
+</details>
+
+<details><summary><b>Feature: a user books tickets for an event</b> (8/8 passed)</summary>
+
+- ✅ the booking is stored with user event tickets total time and status
+- ✅ booking two tickets confirms the booking and takes two seats
+- ✅ an anonymous visitor cannot book
+- ✅ the ticket count must be a whole number of at least one
+- ✅ the total keeps the price at the time of booking when the price changes later
+- ✅ an event that has already started cannot be booked
+- ✅ booking an unknown event is not found
+- ✅ asking for more tickets than seats available is rejected and nothing changes
+
+</details>
+
+<details><summary><b>Feature: a booking never waits forever on a busy event</b> (1/1 passed)</summary>
+
+- ✅ when the event stays locked too long the user is told to retry
+
+</details>
+
+<details><summary><b>Feature: a user cancels a booking</b> (7/7 passed)</summary>
+
+- ✅ a booking cannot be cancelled twice
+- ✅ another user cannot cancel it
+- ✅ an anonymous visitor cannot cancel
+- ✅ a booking cannot be cancelled once the event has started
+- ✅ cancelling an unknown booking is not found
+- ✅ two simultaneous cancellations return the tickets only once
+- ✅ cancelling marks the booking cancelled and returns the tickets
+
+</details>
+
+<details><summary><b>Feature: many users race for the last seats</b> (1/1 passed)</summary>
+
+- ✅ twenty users booking the last five seats at once never oversell
+
+</details>
+
+<details><summary><b>Feature: a user views their bookings</b> (4/4 passed)</summary>
+
+- ✅ each booking says whether it can still be cancelled
+- ✅ a user without bookings gets an empty list
+- ✅ a user sees only their own bookings newest first with event details
+- ✅ an anonymous visitor has no bookings to see
+
+</details>
+
+<details><summary><b>Feature: an admin adds seats to an event</b> (5/5 passed)</summary>
+
+- ✅ adding seats increases the seats available
+- ✅ the number of seats must be a whole number of at least one
+- ✅ adding seats to an unknown event is not found
+- ✅ seats cannot grow past the per event maximum
+- ✅ a regular user cannot add seats
+
+</details>
+
+<details><summary><b>Feature: a user browses and searches upcoming events</b> (12/12 passed)</summary>
+
+- ✅ a range whose start is after its end is rejected
+- ✅ searching by category
+- ✅ searching by price range includes both ends
+- ✅ searching without filters returns every upcoming event and never past ones
+- ✅ the list shows only upcoming events soonest first
+- ✅ searching by date range
+- ✅ searching by part of the name ignores letter case
+- ✅ events are only visible to signed in users
+- ✅ sql wildcards in search text are treated as plain characters
+- ✅ malformed filters are rejected
+- ✅ searching by venue matches any venue containing the text
+- ✅ filters combine
+
+</details>
+
+<details><summary><b>Deleting an event</b> (5/5 passed)</summary>
+
+- ✅ deleting an event that does not exist is not found
+- ✅ an event with confirmed bookings cannot be deleted
+- ✅ an event whose bookings were all cancelled can be deleted
+- ✅ an admin deletes an event and it disappears from the list
+- ✅ a regular user cannot delete events
+
+</details>
+
+<details><summary><b>Updating an event</b> (4/4 passed)</summary>
+
+- ✅ keeping its own code is fine but taking another events code is rejected
+- ✅ an admin updates an events details
+- ✅ a regular user cannot update events
+- ✅ updating an event that does not exist is not found
+
+</details>
+
+<details><summary><b>Adding an event</b> (6/6 passed)</summary>
+
+- ✅ a regular user cannot add events
+- ✅ incomplete or invalid details are rejected field by field
+- ✅ an anonymous visitor cannot add events
+- ✅ an unknown category is rejected
+- ✅ an admin adds an event with all its details
+- ✅ an event code already in use is rejected even in different letter case
+
+</details>
+
+<details><summary><b>Event (domain rules)</b> (7/7 passed)</summary>
+
+- ✅ an event that has started cannot be booked
+- ✅ adding seats increases the seats available
+- ✅ reserving more tickets than seats available is refused and changes nothing
+- ✅ reserving takes the tickets from the seats available
+- ✅ a sold out event says so
+- ✅ seats cannot grow past the per event maximum
+- ✅ all remaining seats can be reserved
+
+</details>
+
+## Frontend scenarios
+
+<details><summary><b>api/client.test.ts</b> (7/7 passed)</summary>
+
+- ✅ sends the bearer token and a JSON body
+- ✅ leaves out search filters that are empty
+- ✅ treats 204 No Content as success with no body
+- ✅ turns an API problem into an ApiError carrying the server's message and field errors
+- ✅ explains a network failure in plain words
+- ✅ signs the user out when a signed-in request comes back 401 (expired session)
+- ✅ does not sign anyone out when a login attempt is refused
+
+</details>
+
+<details><summary><b>components/BookingDialog.test.tsx</b> (6/6 passed)</summary>
+
+- ✅ starts at one ticket and shows the total
+- ✅ updates the total as the number of tickets changes
+- ✅ the + and − buttons stay within 1 and the seats available
+- ✅ explains an invalid count and does not allow booking
+- ✅ books the chosen number of tickets
+- ✅ shows the server's reason when booking fails
+
+</details>
+
+<details><summary><b>components/BookingRow.test.tsx</b> (4/4 passed)</summary>
+
+- ✅ shows the event, tickets and amount paid
+- ✅ offers Cancel on a booking that can still be cancelled
+- ✅ has no Cancel button once the booking is cancelled, and says so
+- ✅ has no Cancel button once the event has started
+
+</details>
+
+<details><summary><b>components/EventTicket.test.tsx</b> (5/5 passed)</summary>
+
+- ✅ shows what, where, how much and how many seats are left
+- ✅ opens booking for this event when Book is pressed
+- ✅ disables booking and says why when the event is sold out
+- ✅ disables booking and says why when the event has started
+- ✅ uses the singular for the last seat
+
+</details>
+
+<details><summary><b>components/RouteGuards.test.tsx</b> (4/4 passed)</summary>
+
+- ✅ sends a visitor who is not signed in to the sign-in page
+- ✅ lets a signed-in user see the events
+- ✅ keeps regular users out of the admin pages
+- ✅ lets an admin into the admin pages
+
+</details>
+
+<details><summary><b>lib/bookingRules.test.ts</b> (13/13 passed)</summary>
+
+- ✅ allows booking an upcoming event with seats left
+- ✅ refuses a sold-out event
+- ✅ refuses an event that has started, even at the exact start time
+- ✅ reports "already started" before "sold out" when both are true
+- ✅ accepts a whole number from 1 up to the seats available
+- ✅ rejects "" as not a whole number of at least 1
+- ✅ rejects "0" as not a whole number of at least 1
+- ✅ rejects "-2" as not a whole number of at least 1
+- ✅ rejects "2.5" as not a whole number of at least 1
+- ✅ rejects "abc" as not a whole number of at least 1
+- ✅ rejects "1e2" as not a whole number of at least 1
+- ✅ rejects " " as not a whole number of at least 1
+- ✅ rejects more tickets than seats available
+
+</details>
+
+<details><summary><b>pages/AdminPage.test.tsx</b> (5/5 passed)</summary>
+
+- ✅ adds a new event
+- ✅ shows the server's reason, e.g. a duplicate event code
+- ✅ edits an event without touching its seats
+- ✅ adds seats to an event
+- ✅ deletes an event after confirmation, or explains why it cannot
+
+</details>
+
+<details><summary><b>pages/EventsPage.test.tsx</b> (6/6 passed)</summary>
+
+- ✅ lists the upcoming events
+- ✅ searches with the filters the user filled in
+- ✅ says so plainly when there are no events at all
+- ✅ suggests loosening the filters when a search finds nothing
+- ✅ books tickets, confirms it and shows the new seat count
+- ✅ shows an error with a way to retry when events fail to load
+
+</details>
+
+<details><summary><b>pages/LoginPage.test.tsx</b> (2/2 passed)</summary>
+
+- ✅ signs the user in and moves on to the events
+- ✅ shows why signing in failed
+
+</details>
+
+<details><summary><b>pages/MyBookingsPage.test.tsx</b> (3/3 passed)</summary>
+
+- ✅ cancels a booking after the user confirms, and marks it cancelled
+- ✅ keeps the booking when the user changes their mind
+- ✅ invites the user to browse events when they have no bookings
+
+</details>
+
+<details><summary><b>pages/RegisterPage.test.tsx</b> (2/2 passed)</summary>
+
+- ✅ creates the account and signs the user straight in
+- ✅ shows the reason next to each field the server rejected
+
+</details>
+
