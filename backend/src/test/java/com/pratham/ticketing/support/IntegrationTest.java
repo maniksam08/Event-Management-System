@@ -7,9 +7,15 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.List;
+import java.util.Map;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
  * Base class for tests that exercise the full stack (HTTP -> service -> real PostgreSQL).
@@ -38,5 +44,17 @@ public abstract class IntegrationTest {
         if (!tables.isEmpty()) {
             jdbc.execute("TRUNCATE " + String.join(", ", tables) + " RESTART IDENTITY CASCADE");
         }
+    }
+
+    protected ResultActions send(MockHttpServletRequestBuilder request, Object body) throws Exception {
+        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    protected ResultActions register(String name, String email, String password) throws Exception {
+        return send(post("/api/auth/register"), Map.of("name", name, "email", email, "password", password));
+    }
+
+    protected ResultActions login(String email, String password) throws Exception {
+        return send(post("/api/auth/login"), Map.of("email", email, "password", password));
     }
 }

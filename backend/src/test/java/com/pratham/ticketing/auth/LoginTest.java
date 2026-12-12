@@ -4,14 +4,9 @@ import com.pratham.ticketing.support.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.ResultActions;
-
-import java.util.Map;
 
 import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.hamcrest.Matchers.not;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,10 +15,7 @@ class LoginTest extends IntegrationTest {
 
     @BeforeEach
     void anExistingAccount() throws Exception {
-        mvc.perform(post("/api/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(
-                        Map.of("name", "Asha Rao", "email", "asha@example.com", "password", "s3cret-pass"))));
+        register("Asha Rao", "asha@example.com", "s3cret-pass");
     }
 
     @Test
@@ -59,11 +51,5 @@ class LoginTest extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.email").exists())
                 .andExpect(jsonPath("$.errors.password").exists());
-    }
-
-    private ResultActions login(String email, String password) throws Exception {
-        return mvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("email", email, "password", password))));
     }
 }
