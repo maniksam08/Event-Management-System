@@ -7,3 +7,6 @@ spring:
 app:
   jwt:
     secret: test-only-secret-that-is-at-least-32-bytes-long
+  admin:
+    email: admin@ticketing.test
+    password: admin-pass-123

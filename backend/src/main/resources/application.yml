@@ -40,3 +40,6 @@ app:
   jwt:
     secret: ${JWT_SECRET}   # deliberately no default: the app refuses to start without one
     ttl: ${JWT_TTL:PT2H}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
