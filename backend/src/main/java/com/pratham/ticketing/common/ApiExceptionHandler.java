@@ -18,29 +18,9 @@ import java.util.Map;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
-    @ExceptionHandler(ConflictException.class)
-    ProblemDetail conflict(ConflictException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
-    }
-
-    @ExceptionHandler(NotFoundException.class)
-    ProblemDetail notFound(NotFoundException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
-    }
-
-    @ExceptionHandler(ForbiddenException.class)
-    ProblemDetail forbidden(ForbiddenException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
-    }
-
-    @ExceptionHandler(InvalidCredentialsException.class)
-    ProblemDetail invalidCredentials(InvalidCredentialsException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
-    }
-
-    @ExceptionHandler(InvalidRequestException.class)
-    ProblemDetail invalidRequest(InvalidRequestException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    @ExceptionHandler(ApiException.class)
+    ProblemDetail expectedFailure(ApiException e) {
+        return ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
     }
 
     /** Covers invalid JSON bodies (MethodArgumentNotValidException) and invalid query parameters. */
@@ -48,7 +28,8 @@ public class ApiExceptionHandler {
     ProblemDetail invalidFields(BindException e) {
         Map<String, String> errors = new LinkedHashMap<>();
         for (FieldError error : e.getBindingResult().getFieldErrors()) {
-            errors.putIfAbsent(error.getField(), error.isBindingFailure() ? "has an invalid format" : error.getDefaultMessage());
+            String reason = error.isBindingFailure() ? "has an invalid format" : error.getDefaultMessage();
+            errors.putIfAbsent(error.getField(), reason);
         }
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Some fields are invalid");
         problem.setProperty("errors", errors);
