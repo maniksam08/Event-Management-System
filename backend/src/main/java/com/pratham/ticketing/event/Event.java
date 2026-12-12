@@ -1,5 +1,6 @@
 package com.pratham.ticketing.event;
 
+import com.pratham.ticketing.common.ConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -61,6 +62,13 @@ public class Event {
         this.category = details.category();
         this.startsAt = details.startsAt();
         this.ticketPrice = details.ticketPrice();
+    }
+
+    public void addSeats(int seats) {
+        if (seats > MAX_SEATS - seatsAvailable) { // subtraction form cannot overflow
+            throw new ConflictException("An event cannot have more than " + MAX_SEATS + " seats available");
+        }
+        seatsAvailable += seats;
     }
 
     public Long getId() {

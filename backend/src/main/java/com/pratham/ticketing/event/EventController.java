@@ -1,5 +1,6 @@
 package com.pratham.ticketing.event;
 
+import com.pratham.ticketing.event.EventDtos.AddSeatsRequest;
 import com.pratham.ticketing.event.EventDtos.CreateEventRequest;
 import com.pratham.ticketing.event.EventDtos.EventResponse;
 import com.pratham.ticketing.event.EventDtos.UpdateEventRequest;
@@ -49,6 +50,12 @@ public class EventController {
     @PreAuthorize("hasRole('ADMIN')")
     public EventResponse update(@PathVariable long id, @Valid @RequestBody UpdateEventRequest request) {
         return eventService.update(id, request);
+    }
+
+    @PostMapping("/{id}/add-seats")
+    @PreAuthorize("hasRole('ADMIN')")
+    public EventResponse addSeats(@PathVariable long id, @Valid @RequestBody AddSeatsRequest request) {
+        return eventService.addSeats(id, request.seats());
     }
 
     @DeleteMapping("/{id}")

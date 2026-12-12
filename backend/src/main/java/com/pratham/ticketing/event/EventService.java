@@ -60,6 +60,13 @@ public class EventService {
     }
 
     @Transactional
+    public EventResponse addSeats(long id, int seats) {
+        Event event = events.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+        event.addSeats(seats);
+        return EventResponse.from(event);
+    }
+
+    @Transactional
     public void delete(long id) {
         Event event = events.findById(id).orElseThrow(() -> notFound(id));
         events.delete(event);

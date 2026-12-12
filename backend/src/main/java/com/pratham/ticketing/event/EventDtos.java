@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -48,6 +49,9 @@ public final class EventDtos {
         EventDetails details() {
             return new EventDetails(code, name, venue, category, startsAt, ticketPrice);
         }
+    }
+
+    public record AddSeatsRequest(@NotNull @Min(1) @Max(Event.MAX_SEATS) Integer seats) {
     }
 
     public record EventResponse(Long id, String code, String name, String venue, Category category,
