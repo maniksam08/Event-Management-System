@@ -22,4 +22,9 @@ public interface EventRepository extends JpaRepository<Event, Long>, JpaSpecific
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM Event e WHERE e.id = :id")
     Optional<Event> findByIdForUpdate(Long id);
+
+    /** Native SQL on purpose: keeps the event package independent of the booking package. */
+    @Query(value = "SELECT count(*) FROM bookings WHERE event_id = :eventId AND status = 'CONFIRMED'",
+            nativeQuery = true)
+    long countConfirmedBookings(Long eventId);
 }

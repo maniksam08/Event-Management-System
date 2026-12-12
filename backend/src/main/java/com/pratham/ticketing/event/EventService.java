@@ -66,10 +66,15 @@ public class EventService {
         return EventResponse.from(event);
     }
 
+    /** Locked like a booking, so no booking can slip in between the check and the delete. */
     @Transactional
     public void delete(long id) {
-        Event event = events.findById(id).orElseThrow(() -> notFound(id));
-        events.delete(event);
+        Event event = events.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+        long confirmed = events.countConfirmedBookings(id);
+        if (confirmed > 0) {
+            throw new ConflictException("Event has " + confirmed + " confirmed booking(s) and cannot be deleted");
+        }
+        events.delete(event); // cancelled bookings go with it (ON DELETE CASCADE)
     }
 
     /** The pre-check above can lose a race; the unique constraint is the real guarantee. */
