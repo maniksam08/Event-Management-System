@@ -1,17 +1,17 @@
 package com.pratham.ticketing.event;
 
 import com.pratham.ticketing.support.IntegrationTest;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static com.pratham.ticketing.support.EventFixtures.NEXT_MONTH;
+import static com.pratham.ticketing.support.EventFixtures.event;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,8 +22,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("Feature: an admin manages events")
 class EventManagementTest extends IntegrationTest {
 
-    static final Instant NEXT_MONTH = Instant.now().plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
-
     String admin;
 
     @BeforeEach
@@ -31,24 +29,8 @@ class EventManagementTest extends IntegrationTest {
         admin = adminToken();
     }
 
-    static Map<String, Object> event(String code) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("code", code);
-        body.put("name", "Arijit Singh Live");
-        body.put("venue", "JLN Stadium, Delhi");
-        body.put("category", "CONCERT");
-        body.put("startsAt", NEXT_MONTH.toString());
-        body.put("ticketPrice", 1499.00);
-        body.put("seatsAvailable", 500);
-        return body;
-    }
-
     ResultActions create(Map<String, Object> body) throws Exception {
         return send(post("/api/events").header("Authorization", bearer(admin)), body);
-    }
-
-    long createdId(Map<String, Object> body) throws Exception {
-        return json.readTree(create(body).andReturn().getResponse().getContentAsString()).get("id").asLong();
     }
 
     @Nested
@@ -121,7 +103,7 @@ class EventManagementTest extends IntegrationTest {
 
         @Test
         void an_admin_updates_an_events_details() throws Exception {
-            long id = createdId(event("ARJ-DEL-01"));
+            long id = createEvent(admin, event("ARJ-DEL-01"));
             Map<String, Object> changes = event("ARJ-DEL-02");
             changes.remove("seatsAvailable");
             changes.put("venue", "Indira Gandhi Arena, Delhi");
@@ -137,8 +119,8 @@ class EventManagementTest extends IntegrationTest {
 
         @Test
         void keeping_its_own_code_is_fine_but_taking_another_events_code_is_rejected() throws Exception {
-            long id = createdId(event("ARJ-DEL-01"));
-            createdId(event("OTHER-01"));
+            long id = createEvent(admin, event("ARJ-DEL-01"));
+            createEvent(admin, event("OTHER-01"));
 
             send(put("/api/events/" + id).header("Authorization", bearer(admin)), event("ARJ-DEL-01"))
                     .andExpect(status().isOk());
@@ -156,7 +138,7 @@ class EventManagementTest extends IntegrationTest {
 
         @Test
         void a_regular_user_cannot_update_events() throws Exception {
-            long id = createdId(event("ARJ-DEL-01"));
+            long id = createEvent(admin, event("ARJ-DEL-01"));
 
             send(put("/api/events/" + id).header("Authorization", bearer(userToken("asha@example.com"))), event("X-01"))
                     .andExpect(status().isForbidden());
@@ -169,7 +151,7 @@ class EventManagementTest extends IntegrationTest {
 
         @Test
         void an_admin_deletes_an_event_and_it_disappears_from_the_list() throws Exception {
-            long id = createdId(event("ARJ-DEL-01"));
+            long id = createEvent(admin, event("ARJ-DEL-01"));
 
             mvc.perform(delete("/api/events/" + id).header("Authorization", bearer(admin)))
                     .andExpect(status().isNoContent());
@@ -185,7 +167,7 @@ class EventManagementTest extends IntegrationTest {
 
         @Test
         void a_regular_user_cannot_delete_events() throws Exception {
-            long id = createdId(event("ARJ-DEL-01"));
+            long id = createEvent(admin, event("ARJ-DEL-01"));
 
             mvc.perform(delete("/api/events/" + id).header("Authorization", bearer(userToken("asha@example.com"))))
                     .andExpect(status().isForbidden());

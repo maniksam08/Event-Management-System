@@ -1,6 +1,7 @@
 package com.pratham.ticketing.event;
 
 import com.pratham.ticketing.support.IntegrationTest;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Map;
 
+import static com.pratham.ticketing.support.EventFixtures.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,9 +25,7 @@ class AddSeatsTest extends IntegrationTest {
     @BeforeEach
     void anEventWith500Seats() throws Exception {
         admin = adminToken();
-        String created = send(post("/api/events").header("Authorization", bearer(admin)),
-                EventManagementTest.event("ARJ-DEL-01")).andReturn().getResponse().getContentAsString();
-        eventId = json.readTree(created).get("id").asLong();
+        eventId = createEvent(admin, event("ARJ-DEL-01"));
     }
 
     @Test

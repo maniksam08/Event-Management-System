@@ -80,4 +80,11 @@ public abstract class IntegrationTest {
     private String tokenFrom(ResultActions response) throws Exception {
         return json.readTree(response.andReturn().getResponse().getContentAsString()).get("token").asText();
     }
+
+    /** Creates an event as the given admin and returns its id. */
+    protected long createEvent(String adminToken, Map<String, Object> body) throws Exception {
+        String created = send(post("/api/events").header("Authorization", bearer(adminToken)), body)
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(created).get("id").asLong();
+    }
 }
