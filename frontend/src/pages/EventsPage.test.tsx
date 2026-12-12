@@ -34,10 +34,23 @@ describe('EventsPage', () => {
     expect(screen.queryByRole('heading', { name: 'Arijit Singh Live' })).not.toBeInTheDocument()
   })
 
-  it('says so plainly when nothing matches', async () => {
+  it('says so plainly when there are no events at all', async () => {
     const api = fakeApi()
     api.listEvents.mockResolvedValue([])
     renderPage(<EventsPage />, { api })
+
+    expect(await screen.findByText('No upcoming events yet. Check back soon.')).toBeInTheDocument()
+  })
+
+  it('suggests loosening the filters when a search finds nothing', async () => {
+    const api = fakeApi()
+    api.listEvents.mockResolvedValue([concert])
+    api.searchEvents.mockResolvedValue([])
+    renderPage(<EventsPage />, { api })
+    await screen.findByRole('heading', { name: 'Arijit Singh Live' })
+
+    await userEvent.type(screen.getByLabelText('Venue'), 'moon')
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
 
     expect(await screen.findByText('No upcoming events match. Try fewer filters.')).toBeInTheDocument()
   })
