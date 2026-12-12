@@ -10,20 +10,33 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.List;
 
 @Service
 public class EventService {
 
-    private final EventRepository events;
+    private static final Sort SOONEST_FIRST = Sort.by("startsAt");
 
-    public EventService(EventRepository events) {
+    private final EventRepository events;
+    private final Clock clock;
+
+    public EventService(EventRepository events, Clock clock) {
         this.events = events;
+        this.clock = clock;
+    }
+
+    /** Upcoming events, soonest first. Listing is just a search with no filters. */
+    @Transactional(readOnly = true)
+    public List<EventResponse> list() {
+        return search(EventSearchCriteria.NONE);
     }
 
     @Transactional(readOnly = true)
-    public List<EventResponse> list() {
-        return events.findAll(Sort.by("startsAt")).stream().map(EventResponse::from).toList();
+    public List<EventResponse> search(EventSearchCriteria criteria) {
+        criteria.requireConsistentRanges();
+        return events.findAll(EventSpecifications.upcomingMatching(criteria, clock.instant()), SOONEST_FIRST)
+                .stream().map(EventResponse::from).toList();
     }
 
     @Transactional

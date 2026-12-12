@@ -33,6 +33,11 @@ public class EventController {
         return eventService.list();
     }
 
+    @GetMapping("/search")
+    public List<EventResponse> search(@Valid EventSearchCriteria criteria) {
+        return eventService.search(criteria);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")

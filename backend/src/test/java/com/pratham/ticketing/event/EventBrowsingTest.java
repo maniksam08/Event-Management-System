@@ -63,6 +63,12 @@ class EventBrowsingTest extends IntegrationTest {
     }
 
     @Test
+    void sql_wildcards_in_search_text_are_treated_as_plain_characters() throws Exception {
+        search("name", "%").andExpect(jsonPath("$.length()").value(0));
+        search("venue", "_").andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void searching_by_category() throws Exception {
         search("category", "SPORTS").andExpect(jsonPath("$[*].code", contains("IPL-FINAL")));
     }
