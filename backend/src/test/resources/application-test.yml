@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/ticketing_test}
+    username: ${TEST_DB_USERNAME:ticketing}
+    password: ${TEST_DB_PASSWORD:ticketing}
