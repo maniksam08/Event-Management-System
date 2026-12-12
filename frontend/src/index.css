@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #1c2340;       /* text and primary actions */
+  --color-ink-soft: #4b5373;  /* secondary text */
+  --color-ground: #eef1f7;    /* page background, also the colour of the punched notches */
+  --color-paper: #ffffff;     /* ticket stock */
+  --color-line: #d5dbe8;      /* borders, perforation */
+  --color-danger: #b3261e;
+
+  /* one colour per category, used only on the ticket stub */
+  --color-concert: #a23b7e;
+  --color-conference: #2f67a8;
+  --color-sports: #2d7f52;
+  --color-theatre: #b8651f;
+}
+
+@layer base {
+  html { background: var(--color-ground); color: var(--color-ink); }
+  body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+}
+
+/*
+ * The ticket: a main panel and a tear-off stub separated by a perforation,
+ * with two notches punched where they meet. Side by side on wide screens,
+ * stub underneath on narrow ones.
+ */
+@layer components {
+  .ticket {
+    --notch: 11px;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr;
+    background: var(--color-paper);
+    border-radius: 14px;
+  }
+  .ticket-stub {
+    position: relative;
+    border-top: 2px dashed var(--color-line);
+  }
+  .ticket-stub::before,
+  .ticket-stub::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--notch) * -1 - 1px);
+    width: calc(var(--notch) * 2);
+    height: calc(var(--notch) * 2);
+    border-radius: 50%;
+    background: var(--color-ground);
+  }
+  .ticket-stub::before { left: calc(var(--notch) * -1); }
+  .ticket-stub::after { right: calc(var(--notch) * -1); }
+
+  @media (min-width: 40rem) {
+    .ticket { grid-template-columns: 1fr 9.5rem; }
+    .ticket-stub { border-top: 0; border-left: 2px dashed var(--color-line); }
+    .ticket-stub::before,
+    .ticket-stub::after { top: auto; left: calc(var(--notch) * -1 - 1px); right: auto; }
+    .ticket-stub::before { top: calc(var(--notch) * -1); }
+    .ticket-stub::after { bottom: calc(var(--notch) * -1); }
+  }
+}

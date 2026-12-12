@@ -23,8 +23,8 @@ describe('bookingAvailability', () => {
   })
 
   it('reports "already started" before "sold out" when both are true', () => {
-    expect(bookingAvailability(event({ startsAt: '2027-02-01T00:00:00Z', seatsAvailable: 0 }), now).reason)
-      .toBe('Already started')
+    expect(bookingAvailability(event({ startsAt: '2027-02-01T00:00:00Z', seatsAvailable: 0 }), now))
+      .toEqual({ canBook: false, reason: 'Already started' })
   })
 })
 
