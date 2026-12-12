@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 
 @Service
 public class BookingService {
@@ -29,7 +31,16 @@ public class BookingService {
     @Transactional
     public BookingResponse book(long userId, long eventId, int tickets) {
         Event event = events.findByIdForUpdate(eventId).orElseThrow(() -> EventService.notFound(eventId));
-        Booking booking = bookings.save(Booking.confirm(userId, event, tickets, clock.instant()));
-        return BookingResponse.from(booking);
+        Instant now = clock.instant();
+        Booking booking = bookings.save(Booking.confirm(userId, event, tickets, now));
+        return BookingResponse.from(booking, now);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingResponse> bookingsOf(long userId) {
+        Instant now = clock.instant();
+        return bookings.findAllByUserIdNewestFirst(userId).stream()
+                .map(booking -> BookingResponse.from(booking, now))
+                .toList();
     }
 }

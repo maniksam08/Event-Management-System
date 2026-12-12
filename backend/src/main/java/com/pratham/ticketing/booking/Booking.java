@@ -68,6 +68,11 @@ public class Booking {
         return new Booking(userId, event, tickets, total, now);
     }
 
+    /** Only a confirmed booking for an event that hasn't started yet can be cancelled. */
+    public boolean isCancellableAt(Instant now) {
+        return status == BookingStatus.CONFIRMED && !event.hasStartedBy(now);
+    }
+
     public Long getId() {
         return id;
     }

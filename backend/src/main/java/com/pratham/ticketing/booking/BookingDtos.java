@@ -19,13 +19,15 @@ public final class BookingDtos {
 
     public record BookingResponse(Long id, Long eventId, String eventCode, String eventName, String venue,
                                   Instant eventStartsAt, int tickets, BigDecimal totalPrice,
-                                  BookingStatus status, Instant bookedAt, Instant cancelledAt) {
+                                  BookingStatus status, Instant bookedAt, Instant cancelledAt,
+                                  boolean cancellable) {
 
-        static BookingResponse from(Booking booking) {
+        static BookingResponse from(Booking booking, Instant now) {
             Event event = booking.getEvent();
             return new BookingResponse(booking.getId(), event.getId(), event.getCode(), event.getName(),
                     event.getVenue(), event.getStartsAt(), booking.getTickets(), booking.getTotalPrice(),
-                    booking.getStatus(), booking.getBookedAt(), booking.getCancelledAt());
+                    booking.getStatus(), booking.getBookedAt(), booking.getCancelledAt(),
+                    booking.isCancellableAt(now));
         }
     }
 }
