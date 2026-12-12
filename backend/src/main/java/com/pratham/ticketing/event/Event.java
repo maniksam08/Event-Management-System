@@ -85,6 +85,11 @@ public class Event {
         seatsAvailable -= tickets;
     }
 
+    /** Gives back the seats of a cancelled booking. */
+    public void releaseSeats(int tickets) {
+        seatsAvailable += tickets;
+    }
+
     public boolean hasStartedBy(Instant now) {
         return !startsAt.isAfter(now);
     }

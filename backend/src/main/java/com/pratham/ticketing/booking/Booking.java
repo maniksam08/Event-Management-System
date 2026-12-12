@@ -1,5 +1,7 @@
 package com.pratham.ticketing.booking;
 
+import com.pratham.ticketing.common.ConflictException;
+import com.pratham.ticketing.common.ForbiddenException;
 import com.pratham.ticketing.event.Event;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -66,6 +68,22 @@ public class Booking {
         event.reserveSeats(tickets, now);
         BigDecimal total = event.getTicketPrice().multiply(BigDecimal.valueOf(tickets));
         return new Booking(userId, event, tickets, total, now);
+    }
+
+    /** Cancels on behalf of {@code requesterId}, returning the tickets; refuses without changing anything. */
+    public void cancel(Long requesterId, Instant now) {
+        if (!userId.equals(requesterId)) {
+            throw new ForbiddenException("You can only cancel your own bookings");
+        }
+        if (status == BookingStatus.CANCELLED) {
+            throw new ConflictException("This booking is already cancelled");
+        }
+        if (event.hasStartedBy(now)) {
+            throw new ConflictException("This event has already started, so the booking can no longer be cancelled");
+        }
+        status = BookingStatus.CANCELLED;
+        cancelledAt = now;
+        event.releaseSeats(tickets);
     }
 
     /** Only a confirmed booking for an event that hasn't started yet can be cancelled. */

@@ -1,6 +1,7 @@
 package com.pratham.ticketing.booking;
 
 import com.pratham.ticketing.booking.BookingDtos.BookingResponse;
+import com.pratham.ticketing.common.NotFoundException;
 import com.pratham.ticketing.event.Event;
 import com.pratham.ticketing.event.EventRepository;
 import com.pratham.ticketing.event.EventService;
@@ -36,11 +37,30 @@ public class BookingService {
         return BookingResponse.from(booking, now);
     }
 
+    /**
+     * Locks the booking's event before reading the booking. Every change to a booking goes through its
+     * event's lock, so two simultaneous cancels are applied one after the other and the second sees
+     * CANCELLED. Locking event-then-booking everywhere (delete does the same) also rules out deadlocks.
+     */
+    @Transactional
+    public BookingResponse cancel(long userId, long bookingId) {
+        long eventId = bookings.findEventIdOf(bookingId).orElseThrow(() -> bookingNotFound(bookingId));
+        events.findByIdForUpdate(eventId);
+        Booking booking = bookings.findById(bookingId).orElseThrow(() -> bookingNotFound(bookingId));
+        Instant now = clock.instant();
+        booking.cancel(userId, now);
+        return BookingResponse.from(booking, now);
+    }
+
     @Transactional(readOnly = true)
     public List<BookingResponse> bookingsOf(long userId) {
         Instant now = clock.instant();
         return bookings.findAllByUserIdNewestFirst(userId).stream()
                 .map(booking -> BookingResponse.from(booking, now))
                 .toList();
+    }
+
+    private static NotFoundException bookingNotFound(long id) {
+        return new NotFoundException("Booking " + id + " not found");
     }
 }

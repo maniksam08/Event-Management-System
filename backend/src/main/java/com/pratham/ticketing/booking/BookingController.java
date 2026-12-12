@@ -36,6 +36,11 @@ public class BookingController {
         return bookingService.bookingsOf(userId(user));
     }
 
+    @PostMapping("/api/bookings/{bookingId}/cancel")
+    public BookingResponse cancel(@AuthenticationPrincipal Jwt user, @PathVariable long bookingId) {
+        return bookingService.cancel(userId(user), bookingId);
+    }
+
     /** The token's subject is the user's id (see TokenService). */
     private static long userId(Jwt user) {
         return Long.parseLong(user.getSubject());
