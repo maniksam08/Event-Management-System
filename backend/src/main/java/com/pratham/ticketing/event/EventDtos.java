@@ -1,5 +1,7 @@
 package com.pratham.ticketing.event;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.OptBoolean;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -24,14 +26,17 @@ public final class EventDtos {
     private EventDtos() {
     }
 
-    /** localStartsAt is the wall-clock time at the venue, e.g. 2027-01-10T19:30, read in timeZone. */
+    /**
+     * localStartsAt is the wall-clock time at the venue, e.g. 2027-01-10T19:30, read in timeZone.
+     * Parsing is strict: a value with Z or an offset is a different kind of time and is refused, not truncated.
+     */
     @ValidVenueTime
     public record CreateEventRequest(
             @NotBlank @Pattern(regexp = CODE_PATTERN, message = CODE_MESSAGE) String code,
             @NotBlank @Size(max = 150) String name,
             @NotBlank @Size(max = 150) String venue,
             @NotNull Category category,
-            @NotNull LocalDateTime localStartsAt,
+            @NotNull @JsonFormat(lenient = OptBoolean.FALSE) LocalDateTime localStartsAt,
             @RegionTimeZone String timeZone,
             @NotNull @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal ticketPrice,
             @NotNull @PositiveOrZero @Max(Event.MAX_SEATS) Integer seatsAvailable) implements ValidVenueTime.Input {
@@ -48,7 +53,7 @@ public final class EventDtos {
             @NotBlank @Size(max = 150) String name,
             @NotBlank @Size(max = 150) String venue,
             @NotNull Category category,
-            @NotNull LocalDateTime localStartsAt,
+            @NotNull @JsonFormat(lenient = OptBoolean.FALSE) LocalDateTime localStartsAt,
             @RegionTimeZone String timeZone,
             @NotNull @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal ticketPrice) implements ValidVenueTime.Input {
 
