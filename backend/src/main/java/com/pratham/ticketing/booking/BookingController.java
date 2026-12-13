@@ -2,18 +2,22 @@ package com.pratham.ticketing.booking;
 
 import com.pratham.ticketing.booking.BookingDtos.BookTicketsRequest;
 import com.pratham.ticketing.booking.BookingDtos.BookingResponse;
+import com.pratham.ticketing.booking.BookingService.BookingResult;
+import com.pratham.ticketing.common.Idempotency;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 public class BookingController {
@@ -24,11 +28,17 @@ public class BookingController {
         this.bookingService = bookingService;
     }
 
+    /** A replayed retry answers exactly like the original (201 + the same booking), marked with a header. */
     @PostMapping("/api/events/{eventId}/book")
-    @ResponseStatus(HttpStatus.CREATED)
-    public BookingResponse book(@AuthenticationPrincipal Jwt user, @PathVariable long eventId,
-                                @Valid @RequestBody BookTicketsRequest request) {
-        return bookingService.book(userId(user), eventId, request.tickets());
+    public ResponseEntity<BookingResponse> book(@AuthenticationPrincipal Jwt user, @PathVariable long eventId,
+                                                @RequestHeader(name = Idempotency.KEY_HEADER, required = false) UUID key,
+                                                @Valid @RequestBody BookTicketsRequest request) {
+        BookingResult result = bookingService.book(userId(user), eventId, request.tickets(), key);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.CREATED);
+        if (result.replayed()) {
+            response.header(Idempotency.REPLAYED_HEADER, "true");
+        }
+        return response.body(result.booking());
     }
 
     @GetMapping("/api/bookings/me")

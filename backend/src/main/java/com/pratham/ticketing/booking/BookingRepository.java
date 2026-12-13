@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
@@ -14,4 +15,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     @Query("SELECT b.event.id FROM Booking b WHERE b.id = :bookingId")
     Optional<Long> findEventIdOf(Long bookingId);
+
+    Optional<Booking> findByUserIdAndIdempotencyKey(Long userId, UUID idempotencyKey);
 }

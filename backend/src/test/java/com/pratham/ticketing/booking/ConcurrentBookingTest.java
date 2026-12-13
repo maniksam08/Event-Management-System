@@ -39,7 +39,7 @@ class ConcurrentBookingTest extends IntegrationTest {
         List<Callable<Boolean>> attempts = userIds.stream().<Callable<Boolean>>map(userId -> () -> {
             startTogether.await();
             try {
-                bookingService.book(userId, eventId, 1);
+                bookingService.book(userId, eventId, 1, null);
                 return true;
             } catch (ConflictException soldOut) {
                 return false;

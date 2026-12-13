@@ -2,15 +2,19 @@ package com.pratham.ticketing.booking;
 
 import com.pratham.ticketing.booking.BookingDtos.BookingResponse;
 import com.pratham.ticketing.common.NotFoundException;
+import com.pratham.ticketing.common.UnprocessableRequestException;
 import com.pratham.ticketing.event.Event;
 import com.pratham.ticketing.event.EventRepository;
 import com.pratham.ticketing.event.EventService;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class BookingService {
@@ -28,13 +32,38 @@ public class BookingService {
     /**
      * The event row stays locked until commit, so concurrent bookings for the same event queue up
      * and each one sees the seats left by the previous one: no overselling. Different events don't block each other.
+     * <p>
+     * With an idempotency key, the existing-booking check runs <em>after</em> the lock is taken: a retry that
+     * races its own original waits behind it and then finds the committed booking instead of booking again.
+     * The unique index on (user, key) covers the remaining case of one key reused for a different event.
      */
     @Transactional
-    public BookingResponse book(long userId, long eventId, int tickets) {
+    public BookingResult book(long userId, long eventId, int tickets, UUID idempotencyKey) {
         Event event = events.findByIdForUpdate(eventId).orElseThrow(() -> EventService.notFound(eventId));
         Instant now = clock.instant();
-        Booking booking = bookings.save(Booking.confirm(userId, event, tickets, now));
-        return BookingResponse.from(booking, now);
+        Optional<Booking> earlier = idempotencyKey == null
+                ? Optional.empty()
+                : bookings.findByUserIdAndIdempotencyKey(userId, idempotencyKey);
+        if (earlier.isPresent()) {
+            return replay(earlier.get(), eventId, tickets, now);
+        }
+        try {
+            Booking booking = bookings.saveAndFlush(Booking.confirm(userId, event, tickets, now, idempotencyKey));
+            return new BookingResult(BookingResponse.from(booking, now), false);
+        } catch (DataIntegrityViolationException keyAlreadyUsed) {
+            throw keyReused();
+        }
+    }
+
+    private static BookingResult replay(Booking earlier, long eventId, int tickets, Instant now) {
+        if (!earlier.isSameRequestAs(eventId, tickets)) {
+            throw keyReused();
+        }
+        return new BookingResult(BookingResponse.from(earlier, now), true);
+    }
+
+    /** @param replayed true when this answer repeats an earlier booking made with the same idempotency key */
+    public record BookingResult(BookingResponse booking, boolean replayed) {
     }
 
     /**
@@ -62,5 +91,10 @@ public class BookingService {
 
     private static NotFoundException bookingNotFound(long id) {
         return new NotFoundException("Booking " + id + " not found");
+    }
+
+    private static UnprocessableRequestException keyReused() {
+        return new UnprocessableRequestException(
+                "This booking was already submitted with different details. Check your bookings.");
     }
 }

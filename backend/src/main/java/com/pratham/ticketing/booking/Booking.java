@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "bookings")
@@ -50,11 +51,16 @@ public class Booking {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
+    /** Set when the client sent an Idempotency-Key; a retry with the same key finds this booking. */
+    @Column(name = "idempotency_key")
+    private UUID idempotencyKey;
+
     protected Booking() {
         // for JPA
     }
 
-    private Booking(Long userId, Event event, int tickets, BigDecimal totalPrice, Instant bookedAt) {
+    private Booking(Long userId, Event event, int tickets, BigDecimal totalPrice, Instant bookedAt, UUID idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
         this.userId = userId;
         this.event = event;
         this.tickets = tickets;
@@ -65,9 +71,19 @@ public class Booking {
 
     /** Reserves the seats on the event and returns the confirmed booking. Nothing changes if the event refuses. */
     public static Booking confirm(Long userId, Event event, int tickets, Instant now) {
+        return confirm(userId, event, tickets, now, null);
+    }
+
+    /** As {@link #confirm(Long, Event, int, Instant)}, remembering the client's idempotency key (may be null). */
+    public static Booking confirm(Long userId, Event event, int tickets, Instant now, UUID idempotencyKey) {
         event.reserveSeats(tickets, now);
         BigDecimal total = event.getTicketPrice().multiply(BigDecimal.valueOf(tickets));
-        return new Booking(userId, event, tickets, total, now);
+        return new Booking(userId, event, tickets, total, now, idempotencyKey);
+    }
+
+    /** Whether a retried request asks for exactly what this booking already is. */
+    public boolean isSameRequestAs(long eventId, int tickets) {
+        return event.getId() == eventId && this.tickets == tickets;
     }
 
     /** Cancels on behalf of {@code requesterId}, returning the tickets; refuses without changing anything. */

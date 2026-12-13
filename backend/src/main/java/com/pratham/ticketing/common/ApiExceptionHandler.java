@@ -10,6 +10,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -34,6 +35,13 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Some fields are invalid");
         problem.setProperty("errors", errors);
         return problem;
+    }
+
+    /** A path variable, query parameter or header that can't be converted, e.g. an Idempotency-Key that isn't a UUID. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ProblemDetail typeMismatch(MethodArgumentTypeMismatchException e) {
+        String type = e.getRequiredType() == null ? "valid value" : e.getRequiredType().getSimpleName();
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getName() + " must be a " + type);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
