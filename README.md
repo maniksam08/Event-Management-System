@@ -14,7 +14,7 @@ Built test-first: every feature started as a failing test, and the git history s
 | **Tests** | JUnit 5 + MockMvc against a real PostgreSQL; Vitest + Testing Library |
 | **Delivery** | Docker (API + nginx), docker-compose, GitHub Actions CI/CD to GHCR |
 
-**Test results:** 109 backend tests (97.1% line, 91.2% branch coverage) and 69 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
+**Test results:** 138 backend tests (97.5% line, 89.6% branch coverage) and 78 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
 
 > **A note on the backend language.** The kata lists Node/TypeScript, Python or Ruby for the backend. I chose Java + Spring Boot on purpose: it is the stack I know best and the one named first in the job description. That let me spend the time on TDD discipline and design quality rather than on learning a framework. Everything else follows the brief.
 
@@ -95,8 +95,8 @@ All endpoints except register and login need `Authorization: Bearer <token>`.
 |---|---|---|---|
 | POST | `/api/auth/register` | anyone | `{name, email, password}` → `201 {token, expiresAt, user}` |
 | POST | `/api/auth/login` | anyone | `{email, password}` → `200 {token, expiresAt, user}` |
-| GET | `/api/events` | signed in | Upcoming events, soonest first |
-| GET | `/api/events/search` | signed in | Query: `name`, `venue` (partial, case-insensitive), `category`, `from`, `to` (dates such as `2027-01-10`, matched to the date at each event's venue), `minPrice`, `maxPrice`. All optional and combined with AND; ranges include both ends. |
+| GET | `/api/events` | signed in | Upcoming events, soonest first, one page at a time: `?page=0&size=20` (size 1–100) → `{items, page, size, totalItems, totalPages}` |
+| GET | `/api/events/search` | signed in | Query: `name`, `venue` (partial, case-insensitive), `category`, `from`, `to` (dates such as `2027-01-10`, matched to the date at each event's venue), `minPrice`, `maxPrice`, plus `page`/`size`. All optional and combined with AND; ranges include both ends. Paged like the list. |
 | POST | `/api/events` | admin | `{code, name, venue, category, localStartsAt, timeZone, ticketPrice, seatsAvailable}`, where `localStartsAt` is venue wall-clock time (`2027-01-10T19:30`) and `timeZone` an IANA region (`Asia/Kolkata`). Responses add `startsAt` (the exact UTC moment), `timeZone` and `localStartsAt`. |
 | PUT | `/api/events/{id}` | admin | Same fields minus `seatsAvailable` |
 | DELETE | `/api/events/{id}` | admin | `204`; `409` while the event has confirmed bookings |
@@ -105,6 +105,7 @@ All endpoints except register and login need `Authorization: Bearer <token>`.
 | GET | `/api/bookings/me` | signed in | Own bookings, newest first, each with a `cancellable` flag |
 | POST | `/api/bookings/{id}/cancel` | booking owner | → updated booking |
 | GET | `/actuator/health` | anyone | Liveness/readiness for orchestrators |
+| GET | `/v3/api-docs`, `/swagger-ui.html` | anyone (API port only) | The OpenAPI contract and a browsable UI. The committed copy is `api/openapi.json`. |
 
 Every error has the same [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) shape:
 
@@ -113,7 +114,7 @@ Every error has the same [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) shap
 { "status": 400, "title": "Bad Request", "detail": "Some fields are invalid", "errors": { "code": "must be 3-20 letters, digits or dashes" } }
 ```
 
-`400` invalid input · `401` not signed in / bad credentials · `403` not allowed · `404` not found · `409` conflicts with current state · `422` idempotency key reused for different details · `503` + `Retry-After` when an event is too busy to lock in time.
+`400` invalid input · `401` not signed in / bad credentials · `403` not allowed · `404` not found · `409` conflicts with current state · `422` idempotency key reused for different details · `429` + `Retry-After` after 5 failed sign-ins (see Security) · `503` + `Retry-After` when an event is too busy to lock in time.
 
 **Safe retries.** Booking and add-seats accept an `Idempotency-Key: <uuid>` header. Send the same key on every attempt of one action. If the first attempt already succeeded (say the response was lost on a flaky connection), the retry gets the original result back with `Idempotent-Replayed: true` and nothing is done twice. Reusing a key for different details is `422`. Keys are scoped per user. The header is optional, so plain API clients keep working; the web app always sends it.
 
@@ -163,17 +164,31 @@ The lock keeps the rules in plain, unit-tested Java.
 
 **Money is exact.** `BigDecimal` / `NUMERIC(10,2)`, never floating point.
 
-**Event times are venue times.** An event starts at a wall-clock time at its venue, so it stores two things: the exact moment (`starts_at`, `TIMESTAMPTZ` in UTC), used for "upcoming", the booking cut-off and sorting, and the venue's IANA zone (`time_zone`). Every screen shows the venue's clock with its zone ("7:30 pm IST"), wherever the viewer or the admin is.
+**Event times are venue times.** An event starts at a wall-clock time at its venue, and that announced time is the source of truth: `local_starts_at` plus the venue's IANA zone (`time_zone`). The exact moment (`starts_at`, `TIMESTAMPTZ` in UTC) is derived from them. It is still stored, because "upcoming", the booking cut-off and sorting need it. Every screen shows the venue's clock with its zone ("7:30 pm IST"), wherever the viewer or the admin is.
+
+- **Rule changes:** governments change time-zone rules (a country drops daylight saving), and Java ships the new rules with a JDK update, which means a restart. So at start-up `VenueTimeRealigner` recomputes the moment of every upcoming event from its venue time. The announced 7:30 pm stays 7:30 pm; only the derived moment moves. Normally nothing changes.
+- **No hidden conversions:** a `hibernate.jdbc.time_zone` setting was silently shifting wall-clock times through the JVM's zone. It was found and removed, and the test suite now runs with the JVM in an unusual zone (Pacific/Chatham, UTC+12:45) so any such shift fails on every machine, including UTC CI runners.
 
 - **Input:** admins type venue time and pick the venue's zone, and the server converts it with `java.time`. Browsers do no conversion, so an admin abroad can't shift a show by their own offset.
 - **Real regions only:** zones must be IANA regions. Fixed offsets (`+05:30`) and abbreviations (`IST`) are refused, because they can't follow daylight saving or are ambiguous.
 - **Daylight saving:** a time that the clocks skip (01:30 on the UK's spring-forward night) is rejected. A repeated hour uses the earlier moment.
 - **"In the past" is judged at the venue,** against the injected `Clock`. `@Future` on a local time would use the server's zone instead.
 - **Strict parsing:** a venue time sent with `Z` or an offset is refused instead of being silently truncated.
-- **Date search** matches whole venue-local days in SQL (`timezone(time_zone, starts_at)`), so a 1:00 am show is found under the date on its ticket.
+- **Date search** compares the stored venue time against whole days, so a 1:00 am show is found under the date on its ticket.
+
+**Lists are paged and text search is indexed.** Lists and search return one page (20 by default, 100 at most), sorted by start time then id, so pages never repeat or skip events that share a start time. "Name/venue contains" uses `LIKE '%text%'`, which an ordinary index can't serve, so V9 adds `pg_trgm` GIN indexes on `lower(name)` and `lower(venue)`. A test checks that PostgreSQL's query plan actually uses them.
+
+**One contract for backend and frontend.** springdoc generates the OpenAPI spec from the code. `OpenApiContractTest` fails if it differs from the committed `api/openapi.json`, and the frontend's TypeScript types are generated from that file (`npm run gen:api`). CI regenerates them and fails on any difference. A field renamed on one side can't go unnoticed on the other.
 
 **Security details:**
 - BCrypt hashing; passwords are capped at 72 characters, BCrypt's real limit.
+- **Tokens name their issuer and audience** (`iss: ticketing-api`, `aud: ticketing-web`). The decoder checks both, along with the signature and expiry, so a token signed with the same key for another purpose is refused.
+- **Sign-in throttling:** 5 failed sign-ins for one email from one address within 15 minutes block that pair with `429` + `Retry-After`, even for the right password, so the limit doesn't leak a correct guess.
+  - It's keyed by email *and* address, so an attacker can't lock the owner out from elsewhere.
+  - Unknown emails behave the same, so the limit doesn't reveal which emails exist.
+  - The count lives in PostgreSQL, so it holds across several API instances.
+  - nginx sets `X-Forwarded-For` to the address it actually sees. Running the stack in Docker showed that *appending* to the header let clients forge their address and dodge the limit.
+- **Tabs stay in step:** signing out in one tab signs out the others at once (the browser's `storage` event).
 - Login gives the same message, and similar timing, for unknown emails and wrong passwords, so accounts can't be enumerated.
 - A `role` field sent to `/register` is ignored, so nobody can self-promote.
 - **CSRF:** protection is off on purpose. The JWT travels in an `Authorization` header that the app's code adds itself, never in a cookie, so a malicious site can't make the browser send it. The trade-off is that a token in `localStorage` is readable by any script on the page, so XSS is the risk to close: React escapes all output, nothing inserts raw HTML, there are no third-party scripts (fonts are bundled), tokens expire after 2 hours, and nginx sends a strict **Content-Security-Policy** that only allows the app's own scripts, styles, fonts and API. Moving the token to an HttpOnly cookie would bring CSRF back, and would then need `SameSite=Strict` plus a CSRF token.
@@ -183,19 +198,19 @@ The lock keeps the rules in plain, unit-tested Java.
 - *Open/closed:* new failure types extend `ApiException` without touching the handler.
 - *Interface segregation:* event locking is its own small repository fragment.
 - *Dependency inversion:* the frontend's `createApi()` receives `fetch`, the token source and the 401 handler, so it is tested with no global mocks.
-- Package dependencies go one way (`booking → event`). The one cross-feature query is native SQL to avoid a package cycle.
+- Package dependencies go one way (`booking → event`). The one cross-feature query is native SQL to avoid a package cycle. `ArchitectureTest` (ArchUnit) enforces this and the layering rules on every build.
 
 **Deliberately left out** (not required; listed so the trade-off is visible):
-- Pagination: lists are bounded to upcoming events.
-- Refresh tokens: 2-hour tokens, and the UI signs out on `401`.
-- Rate limiting: belongs in the gateway.
+- Refresh tokens and server-side revocation: 2-hour tokens, and the UI signs out on `401`. Short access tokens plus a revocable refresh token in an HttpOnly cookie would be the next step.
+- General rate limiting (beyond sign-in): belongs in the gateway.
+- Paging "My bookings": it's per user and small.
 - Admin views of past events.
 
 ---
 
 ## How it was built (TDD)
 
-The history has 60 commits: **23 RED → 23 GREEN, 4 REFACTOR**, plus scaffold, a UI polish pass, delivery, a security-header fix, demo data, one commit of regression tests and docs.
+The history has 77 commits: **29 RED → 29 GREEN, 5 REFACTOR**, plus scaffold, a UI polish pass, delivery, tooling (Testcontainers, ArchUnit), two fixes found by running the real stack, demo data, one commit of regression tests, and docs.
 
 ```bash
 git log --oneline --reverse          # the whole journey
@@ -217,6 +232,10 @@ Places where a test changed the design, all recorded in the commit messages:
 - A review after the first version found that a retried booking could book twice. Idempotency keys were added test-first (`97ec48e` onwards). The frontend cycle also caught that `crypto.randomUUID()` doesn't exist on plain-http pages, so keys now have a fallback.
 - Venue time zones were added test-first after a review found that the admin's browser converted typed times using the *admin's* zone. Two follow-up findings came from tests: the first date-search query compared a timestamp with a date and lost 1:00 am shows; and Jackson's lenient parsing silently truncated a `Z`-marked time.
 - After the main work, a review listed edge cases that worked but weren't proven: daylight-saving "fall back", editing into the past, retrying after a cancellation, open-ended date ranges, bad tokens, and older browsers. They were added as regression tests in one commit, labelled as such because they passed on the first run rather than being red first. The token tests include a valid control token, so each refusal is for the stated reason.
+- A design review led to a further round: Testcontainers, ArchUnit rules, issuer/audience checks, sign-in throttling, venue time as the source of truth, paging with indexed search, an OpenAPI contract with generated frontend types, request cancellation, and sign-out across tabs. Two real bugs surfaced while verifying it:
+  - Applying the new migration to a database with existing events showed that Hibernate was shifting wall-clock times through the JVM's zone. A red test reproduced it, and the suite now runs in an odd zone.
+  - Running the real Docker stack showed that a forged `X-Forwarded-For` header bypassed the sign-in throttle; fixed in nginx.
+  The ArchUnit rules were shown to bite by introducing a deliberate violation.
 - A real nginx check showed the security headers never reached the app pages: nginx drops inherited `add_header` lines in any block that sets its own. They are now included per location, together with the CSP.
 
 ---
@@ -230,13 +249,16 @@ backend/
     event/       Event aggregate, search specifications, row locking
     booking/     Booking aggregate, book / list / cancel
     common/      ApiException family + one RFC 7807 handler
-    config/      security, JWT and clock configuration
+    config/      security, JWT, clock and OpenAPI configuration
   src/main/resources/db/migration/   V1 users, V2 events, V3 bookings,
                                      V4 booking idempotency key, V5 seat additions (audit + key),
-                                     V6 venue time zone
-  src/test/java/...                  scenario tests (same packages) + support/
+                                     V6 venue time zone, V7 login failures,
+                                     V8 venue time as source of truth, V9 trigram search indexes
+  src/test/java/...                  scenario tests (same packages), ArchitectureTest,
+                                     OpenApiContractTest, support/ (Testcontainers, fixtures)
+api/openapi.json   the API contract (generated from the code, checked by a test)
 frontend/
-  src/api/         typed client + response types
+  src/api/         typed client; schema.ts generated from api/openapi.json
   src/auth/        session storage and auth/API context
   src/components/  EventTicket, BookingDialog, BookingRow, forms, dialogs, guards
   src/pages/       Login, Register, Events, My bookings, Admin
@@ -252,8 +274,17 @@ scripts/           demo data
 `.github/workflows/ci.yml` runs on every push and pull request:
 
 1. **Backend:** `mvn verify`, with PostgreSQL 16 started by Testcontainers exactly as on a developer machine; test and coverage reports uploaded as artifacts.
-2. **Frontend:** `npm ci`, typecheck, tests with coverage, production build.
+2. **Frontend:** `npm ci`, regenerate the API types and fail if they differ from the committed ones, typecheck, tests with coverage, production build.
 3. **Images:** both Docker images are built. On `main`, and only after jobs 1 and 2 pass, they are pushed to GitHub Container Registry tagged `latest` and the commit SHA.
+
+**Checked with Docker:** the stack was run with `docker compose` using the runtime stages of both Dockerfiles, the real compose file and a generated `.env`. That covered:
+- the database migrating to V9;
+- the API healthy and running as a non-root user;
+- paging and booking through nginx;
+- sign-out across tabs, with no CSP violations;
+- the sign-in throttle holding against forged headers.
+
+The images' build stages (Maven and npm inside Docker) run in CI.
 
 Runtime resilience:
 - graceful shutdown;

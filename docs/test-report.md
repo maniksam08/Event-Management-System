@@ -4,16 +4,33 @@ Generated from the actual result files of a local run (`mvn verify` against Post
 
 | Suite | Tests | Passed | Failed | Line coverage | Branch coverage |
 |---|---|---|---|---|---|
-| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 109 | 109 | 0 | 97.1% | 91.2% |
-| Frontend (Vitest, Testing Library) | 69 | 69 | 0 | 86.4% | 80.6% |
+| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 138 | 138 | 0 | 97.5% | 89.6% |
+| Frontend (Vitest, Testing Library) | 78 | 78 | 0 | 91.9% | 84.7% |
 
-Backend suite time: 40s (includes three concurrency tests and one deliberate 2-second lock timeout).
+Backend suite time: 50s (includes three concurrency tests and one deliberate 2-second lock timeout).
 
 ## Backend scenarios
+
+<details><summary><b>ArchitectureTest</b> (6/6 passed)</summary>
+
+- ✅ shared code does not depend on any feature
+- ✅ events know nothing about bookings
+- ✅ auth knows nothing about events or bookings
+- ✅ controllers go through services not repositories
+- ✅ nothing depends on a controller
+- ✅ entities hold rules not framework code
+
+</details>
 
 <details><summary><b>HealthCheckTest</b> (1/1 passed)</summary>
 
 - ✅ health endpoint is public and reports up when database is reachable
+
+</details>
+
+<details><summary><b>The committed OpenAPI contract matches the API</b> (1/1 passed)</summary>
+
+- ✅ the committed contract describes the running api
 
 </details>
 
@@ -35,6 +52,18 @@ Backend suite time: 40s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
+<details><summary><b>Feature: repeated failed sign-ins are throttled</b> (7/7 passed)</summary>
+
+- ✅ failures older than fifteen minutes no longer count
+- ✅ unknown emails are throttled the same way so the limit reveals nothing
+- ✅ email letter case does not give extra attempts
+- ✅ after five failures even the right password is refused with a time to wait
+- ✅ the owner signing in from another address is not locked out
+- ✅ a successful sign in clears the earlier failures
+- ✅ four failures are still allowed a fifth try
+
+</details>
+
 <details><summary><b>Feature: a visitor registers an account</b> (4/4 passed)</summary>
 
 - ✅ an email that is already registered is rejected regardless of letter case
@@ -44,10 +73,13 @@ Backend suite time: 40s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
-<details><summary><b>Feature: only valid tokens are accepted</b> (5/5 passed)</summary>
+<details><summary><b>Feature: only valid tokens are accepted</b> (8/8 passed)</summary>
 
+- ✅ issued tokens say who issued them and who they are for
 - ✅ an expired token is refused
+- ✅ a token from another issuer is refused even when signed with our key
 - ✅ a valid token is accepted
+- ✅ a token meant for another audience is refused even when signed with our key
 - ✅ a token whose contents were changed is refused
 - ✅ something that is not a token is refused
 - ✅ a token signed with another key is refused
@@ -183,6 +215,18 @@ Backend suite time: 40s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
+<details><summary><b>Feature: events are listed and searched page by page</b> (7/7 passed)</summary>
+
+- ✅ the first page has twenty events soonest first and says how many there are
+- ✅ walking through the pages returns every event exactly once in order
+- ✅ search results are paged too
+- ✅ a page past the end is empty but still reports the total
+- ✅ name and venue searches can use a trigram index instead of reading every row
+- ✅ events starting at the same moment are neither repeated nor skipped between pages
+- ✅ page numbers and sizes outside the allowed range are rejected
+
+</details>
+
 <details><summary><b>Event (domain rules)</b> (7/7 passed)</summary>
 
 - ✅ an event that has started cannot be booked
@@ -220,18 +264,37 @@ Backend suite time: 40s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
+<details><summary><b>Feature: venue time stays fixed when time-zone rules change</b> (5/5 passed)</summary>
+
+- ✅ venue times written outside the application are read back unchanged
+- ✅ on start up the moment is recomputed from the venue time with the current rules
+- ✅ events that already happened are left as they were
+- ✅ the database holds the venue time exactly as announced
+- ✅ the announced venue time is kept even if the stored moment is out of date
+
+</details>
+
 ## Frontend scenarios
 
-<details><summary><b>api/client.test.ts</b> (8/8 passed)</summary>
+<details><summary><b>api/client.test.ts</b> (10/10 passed)</summary>
 
 - ✅ sends the bearer token and a JSON body
 - ✅ sends the idempotency key with bookings and seat additions, so retries are safe
 - ✅ leaves out search filters that are empty
+- ✅ asks for one page of events at a time
+- ✅ passes an abort signal through, and an aborted request stays an abort rather than a network error
 - ✅ treats 204 No Content as success with no body
 - ✅ turns an API problem into an ApiError carrying the server's message and field errors
 - ✅ explains a network failure in plain words
 - ✅ signs the user out when a signed-in request comes back 401 (expired session)
 - ✅ does not sign anyone out when a login attempt is refused
+
+</details>
+
+<details><summary><b>auth/AuthContext.test.tsx</b> (2/2 passed)</summary>
+
+- ✅ signs this tab out when the user signs out in another tab
+- ✅ picks up a sign-in made in another tab
 
 </details>
 
@@ -276,51 +339,6 @@ Backend suite time: 40s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
-<details><summary><b>pages/AdminPage.test.tsx</b> (7/7 passed)</summary>
-
-- ✅ offers Indian time even where the browser only knows it by its old name
-- ✅ adds a new event
-- ✅ shows the server's reason, e.g. a duplicate event code
-- ✅ edits an event without touching its seats
-- ✅ adds seats to an event
-- ✅ retries adding seats with the same key after a failure
-- ✅ deletes an event after confirmation, or explains why it cannot
-
-</details>
-
-<details><summary><b>pages/EventsPage.test.tsx</b> (6/6 passed)</summary>
-
-- ✅ lists the upcoming events
-- ✅ searches with the filters the user filled in
-- ✅ says so plainly when there are no events at all
-- ✅ suggests loosening the filters when a search finds nothing
-- ✅ books tickets, confirms it and shows the new seat count
-- ✅ shows an error with a way to retry when events fail to load
-
-</details>
-
-<details><summary><b>pages/LoginPage.test.tsx</b> (2/2 passed)</summary>
-
-- ✅ signs the user in and moves on to the events
-- ✅ shows why signing in failed
-
-</details>
-
-<details><summary><b>pages/MyBookingsPage.test.tsx</b> (3/3 passed)</summary>
-
-- ✅ cancels a booking after the user confirms, and marks it cancelled
-- ✅ keeps the booking when the user changes their mind
-- ✅ invites the user to browse events when they have no bookings
-
-</details>
-
-<details><summary><b>pages/RegisterPage.test.tsx</b> (2/2 passed)</summary>
-
-- ✅ creates the account and signs the user straight in
-- ✅ shows the reason next to each field the server rejected
-
-</details>
-
 <details><summary><b>lib/bookingRules.test.ts</b> (13/13 passed)</summary>
 
 - ✅ allows booking an upcoming event with seats left
@@ -358,6 +376,61 @@ Backend suite time: 40s (includes three concurrency tests and one deliberate 2-s
 - ✅ lists region zones sorted, without fixed-offset Etc/ zones
 - ✅ still offers Indian time and the event's own zone in browsers without a zone list
 - ✅ never lists a zone twice
+
+</details>
+
+<details><summary><b>lib/useLoad.test.ts</b> (3/3 passed)</summary>
+
+- ✅ gives the loader an abort signal and aborts it when a newer request replaces it
+- ✅ aborts the request in flight when the page is left
+- ✅ never reports an aborted request as an error
+
+</details>
+
+<details><summary><b>pages/AdminPage.test.tsx</b> (8/8 passed)</summary>
+
+- ✅ loads more events on request
+- ✅ offers Indian time even where the browser only knows it by its old name
+- ✅ adds a new event
+- ✅ shows the server's reason, e.g. a duplicate event code
+- ✅ edits an event without touching its seats
+- ✅ adds seats to an event
+- ✅ retries adding seats with the same key after a failure
+- ✅ deletes an event after confirmation, or explains why it cannot
+
+</details>
+
+<details><summary><b>pages/EventsPage.test.tsx</b> (7/7 passed)</summary>
+
+- ✅ lists the upcoming events
+- ✅ searches with the filters the user filled in
+- ✅ shows the first page with the full count, and loads more on request until the last page
+- ✅ says so plainly when there are no events at all
+- ✅ suggests loosening the filters when a search finds nothing
+- ✅ books tickets, confirms it and shows the new seat count
+- ✅ shows an error with a way to retry when events fail to load
+
+</details>
+
+<details><summary><b>pages/LoginPage.test.tsx</b> (2/2 passed)</summary>
+
+- ✅ signs the user in and moves on to the events
+- ✅ shows why signing in failed
+
+</details>
+
+<details><summary><b>pages/MyBookingsPage.test.tsx</b> (3/3 passed)</summary>
+
+- ✅ cancels a booking after the user confirms, and marks it cancelled
+- ✅ keeps the booking when the user changes their mind
+- ✅ invites the user to browse events when they have no bookings
+
+</details>
+
+<details><summary><b>pages/RegisterPage.test.tsx</b> (2/2 passed)</summary>
+
+- ✅ creates the account and signs the user straight in
+- ✅ shows the reason next to each field the server rejected
 
 </details>
 
