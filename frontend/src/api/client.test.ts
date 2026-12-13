@@ -19,7 +19,7 @@ describe('API client', () => {
   it('sends the bearer token and a JSON body', async () => {
     fetchMock.mockResolvedValue(json(201, { id: 9 }))
 
-    const booking = await api.bookTickets(4, 2)
+    const booking = await api.bookTickets(4, 2, 'key-1')
 
     expect(booking).toEqual({ id: 9 })
     const [url, init] = fetchMock.mock.calls[0]
@@ -27,6 +27,16 @@ describe('API client', () => {
     expect(init.method).toBe('POST')
     expect(init.headers.Authorization).toBe('Bearer jwt-123')
     expect(JSON.parse(init.body)).toEqual({ tickets: 2 })
+  })
+
+  it('sends the idempotency key with bookings and seat additions, so retries are safe', async () => {
+    fetchMock.mockImplementation(async () => json(200, {}))
+
+    await api.bookTickets(4, 2, 'booking-key')
+    await api.addSeats(4, 50, 'seats-key')
+
+    expect(fetchMock.mock.calls[0][1].headers['Idempotency-Key']).toBe('booking-key')
+    expect(fetchMock.mock.calls[1][1].headers['Idempotency-Key']).toBe('seats-key')
   })
 
   it('leaves out search filters that are empty', async () => {

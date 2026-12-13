@@ -76,8 +76,26 @@ describe('AdminPage', () => {
     await userEvent.type(within(dialog).getByLabelText('Seats to add'), '50')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add seats' }))
 
-    expect(api.addSeats).toHaveBeenCalledWith(1, 50)
+    expect(api.addSeats).toHaveBeenCalledWith(1, 50, expect.any(String))
     expect(await screen.findByRole('status')).toHaveTextContent('Arijit Singh Live now has 70 seats available.')
+  })
+
+  it('retries adding seats with the same key after a failure', async () => {
+    const api = fakeApi()
+    api.listEvents.mockResolvedValue([concert])
+    api.addSeats.mockRejectedValueOnce(new ApiError(503, 'This event is very busy right now. Please try again.'))
+      .mockResolvedValueOnce({ ...concert, seatsAvailable: 70 })
+    renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add seats to Arijit Singh Live' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Seats to add'), '50')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add seats' }))
+    await within(dialog).findByRole('alert')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add seats' }))
+
+    expect(api.addSeats).toHaveBeenCalledTimes(2)
+    expect(api.addSeats.mock.calls[1][2]).toBe(api.addSeats.mock.calls[0][2])
   })
 
   it('deletes an event after confirmation, or explains why it cannot', async () => {

@@ -54,7 +54,32 @@ describe('BookingDialog', () => {
     await userEvent.type(ticketsField(), '2')
     await userEvent.click(screen.getByRole('button', { name: 'Book 2 tickets' }))
 
-    expect(onConfirm).toHaveBeenCalledWith(2)
+    expect(onConfirm).toHaveBeenCalledWith(2, expect.stringMatching(/^[0-9a-f-]{36}$/))
+  })
+
+  it('retries after a lost connection with the same key, so a booking that did go through is not repeated', async () => {
+    const onConfirm = vi.fn()
+      .mockRejectedValueOnce(new ApiError(0, "Can't reach the server. Check your connection and try again."))
+      .mockResolvedValueOnce(undefined)
+    render(<BookingDialog event={anEvent()} onConfirm={onConfirm} onClose={vi.fn()} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Book 1 ticket' }))
+    await screen.findByRole('alert')
+    await userEvent.click(screen.getByRole('button', { name: 'Book 1 ticket' }))
+
+    expect(onConfirm).toHaveBeenCalledTimes(2)
+    expect(onConfirm.mock.calls[1][1]).toBe(onConfirm.mock.calls[0][1])
+  })
+
+  it('uses a fresh key for each new booking', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined)
+    const { unmount } = render(<BookingDialog event={anEvent()} onConfirm={onConfirm} onClose={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Book 1 ticket' }))
+    unmount()
+    render(<BookingDialog event={anEvent()} onConfirm={onConfirm} onClose={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Book 1 ticket' }))
+
+    expect(onConfirm.mock.calls[1][1]).not.toBe(onConfirm.mock.calls[0][1])
   })
 
   it("shows the server's reason when booking fails", async () => {

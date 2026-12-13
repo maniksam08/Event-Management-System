@@ -67,7 +67,7 @@ describe('EventsPage', () => {
     await userEvent.type(within(dialog).getByLabelText('Tickets'), '2')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Book 2 tickets' }))
 
-    expect(api.bookTickets).toHaveBeenCalledWith(1, 2)
+    expect(api.bookTickets).toHaveBeenCalledWith(1, 2, expect.any(String))
     expect(await screen.findByRole('status')).toHaveTextContent('Booked 2 tickets for Arijit Singh Live.')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await screen.findByText('18')).toBeInTheDocument()
