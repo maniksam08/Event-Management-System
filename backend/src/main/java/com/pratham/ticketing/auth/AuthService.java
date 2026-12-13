@@ -18,12 +18,14 @@ public class AuthService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokens;
+    private final LoginThrottle throttle;
     private final String dummyHash;
 
-    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens) {
+    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, LoginThrottle throttle) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
+        this.throttle = throttle;
         this.dummyHash = passwordEncoder.encode("timing-equaliser");
     }
 
@@ -42,15 +44,19 @@ public class AuthService {
         return authenticated(user);
     }
 
-    public AuthResponse login(LoginRequest request) {
-        User user = users.findByEmail(normalise(request.email())).orElse(null);
+    public AuthResponse login(LoginRequest request, String clientIp) {
+        String email = normalise(request.email());
+        throttle.requireAllowed(email, clientIp); // checked before the password, so a blocked guess learns nothing
+        User user = users.findByEmail(email).orElse(null);
         // Compare against a dummy hash for unknown emails too, so response time
         // does not reveal which emails are registered.
         String hash = user != null ? user.getPasswordHash() : dummyHash;
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
         if (user == null || !passwordMatches) {
+            throttle.recordFailure(email, clientIp);
             throw new InvalidCredentialsException();
         }
+        throttle.clear(email, clientIp);
         return authenticated(user);
     }
 

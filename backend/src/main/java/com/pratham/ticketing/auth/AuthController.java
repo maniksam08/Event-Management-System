@@ -3,6 +3,7 @@ package com.pratham.ticketing.auth;
 import com.pratham.ticketing.auth.AuthDtos.AuthResponse;
 import com.pratham.ticketing.auth.AuthDtos.LoginRequest;
 import com.pratham.ticketing.auth.AuthDtos.RegisterRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,7 +29,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    /** Behind the proxy, getRemoteAddr() is the real client: see server.forward-headers-strategy. */
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.login(request, http.getRemoteAddr());
     }
 }

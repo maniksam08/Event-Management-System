@@ -20,8 +20,9 @@ import java.util.Map;
 public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
-    ProblemDetail expectedFailure(ApiException e) {
-        return ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
+    ResponseEntity<ProblemDetail> expectedFailure(ApiException e) {
+        return ResponseEntity.status(e.status()).headers(e.headers())
+                .body(ProblemDetail.forStatusAndDetail(e.status(), e.getMessage()));
     }
 
     /** Covers invalid JSON bodies (MethodArgumentNotValidException) and invalid query parameters. */

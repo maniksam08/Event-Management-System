@@ -16,6 +16,9 @@ import java.time.Instant;
 public class TokenService {
 
     public static final String ROLE_CLAIM = "role";
+    /** Who issued the token (this API) and who it is for (the web app); both are checked on every request. */
+    public static final String ISSUER = "ticketing-api";
+    public static final String AUDIENCE = "ticketing-web";
 
     private final JwtEncoder encoder;
     private final JwtProperties properties;
@@ -31,6 +34,8 @@ public class TokenService {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(properties.ttl());
         JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(ISSUER)
+                .audience(java.util.List.of(AUDIENCE))
                 .subject(String.valueOf(user.getId()))
                 .issuedAt(now)
                 .expiresAt(expiresAt)

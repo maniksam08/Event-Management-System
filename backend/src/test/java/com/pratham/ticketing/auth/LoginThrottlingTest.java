@@ -38,7 +38,7 @@ class LoginThrottlingTest extends IntegrationTest {
 
         loginFrom(ATTACKER, "asha@example.com", "s3cret-pass")
                 .andExpect(status().isTooManyRequests())
-                .andExpect(header().string("Retry-After", matchesPattern("\\\\d+")))
+                .andExpect(header().string("Retry-After", matchesPattern("\\d+")))
                 .andExpect(jsonPath("$.detail").value("Too many failed sign-in attempts. Try again in 15 minutes."));
     }
 

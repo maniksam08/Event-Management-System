@@ -1,5 +1,6 @@
 package com.pratham.ticketing.common;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -17,5 +18,10 @@ public abstract class ApiException extends RuntimeException {
 
     public HttpStatus status() {
         return status;
+    }
+
+    /** Extra response headers, e.g. Retry-After. None by default. */
+    public HttpHeaders headers() {
+        return HttpHeaders.EMPTY;
     }
 }
