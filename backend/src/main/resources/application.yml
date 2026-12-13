@@ -12,8 +12,8 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate   # schema is owned by Flyway, Hibernate only checks it
-    properties:
-      hibernate.jdbc.time_zone: UTC
+    # No hibernate.jdbc.time_zone: Instant <-> TIMESTAMPTZ is already exact, and the setting would also
+    # shift LocalDateTime (venue wall-clock time) through the JVM's zone. See VenueTimeRealignmentTest.
   jackson:
     # A ticket count of 2.5 or "2" must be rejected, not silently coerced to 2.
     deserialization:
