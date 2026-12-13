@@ -72,14 +72,53 @@ class TokenValidationTest extends IntegrationTest {
     }
 
     @Test
+    void issued_tokens_say_who_issued_them_and_who_they_are_for() throws Exception {
+        String payload = new String(java.util.Base64.getUrlDecoder().decode(validToken.split("\\.")[1]), StandardCharsets.UTF_8);
+
+        org.assertj.core.api.Assertions.assertThat(payload)
+                .contains("\"iss\":\"ticketing-api\"")
+                .contains("\"aud\":\"ticketing-web\"");
+    }
+
+    @Test
+    void a_token_from_another_issuer_is_refused_even_when_signed_with_our_key() throws Exception {
+        Instant now = Instant.now();
+        callWith(sign(serverEncoder, now, now.plus(1, ChronoUnit.HOURS), "some-other-app", "ticketing-web"))
+                .andExpect(status().isUnauthorized());
+        callWith(sign(serverEncoder, now, now.plus(1, ChronoUnit.HOURS), null, "ticketing-web"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void a_token_meant_for_another_audience_is_refused_even_when_signed_with_our_key() throws Exception {
+        Instant now = Instant.now();
+        callWith(sign(serverEncoder, now, now.plus(1, ChronoUnit.HOURS), "ticketing-api", "admin-portal"))
+                .andExpect(status().isUnauthorized());
+        callWith(sign(serverEncoder, now, now.plus(1, ChronoUnit.HOURS), "ticketing-api", null))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void something_that_is_not_a_token_is_refused() throws Exception {
         callWith("not-a-jwt").andExpect(status().isUnauthorized());
     }
 
+    /** A token with this server's issuer and audience; the tests vary one thing at a time. */
     private String sign(JwtEncoder encoder, Instant issuedAt, Instant expiresAt) {
-        JwtClaimsSet claims = JwtClaimsSet.builder()
-                .subject(userId).issuedAt(issuedAt).expiresAt(expiresAt).claim("role", "USER").build();
-        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+        return sign(encoder, issuedAt, expiresAt, "ticketing-api", "ticketing-web");
+    }
+
+    private String sign(JwtEncoder encoder, Instant issuedAt, Instant expiresAt, String issuer, String audience) {
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .subject(userId).issuedAt(issuedAt).expiresAt(expiresAt).claim("role", "USER");
+        if (issuer != null) {
+            claims.issuer(issuer);
+        }
+        if (audience != null) {
+            claims.audience(java.util.List.of(audience));
+        }
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
+                .getTokenValue();
     }
 
     private org.springframework.test.web.servlet.ResultActions callWith(String token) throws Exception {
