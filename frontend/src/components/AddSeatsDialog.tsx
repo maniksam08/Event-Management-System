@@ -8,10 +8,11 @@ const WHOLE_NUMBER = /^\d+$/
 
 export function AddSeatsDialog({ event, onAdd, onClose }: {
   event: Event
-  onAdd: (seats: number) => Promise<void>
+  onAdd: (seats: number, idempotencyKey: string) => Promise<void>
   onClose: () => void
 }) {
   const [input, setInput] = useState('')
+  const [idempotencyKey] = useState(() => crypto.randomUUID()) // reused on retry, see BookingDialog
   const [error, setError] = useState<string | null>(null)
   const valid = WHOLE_NUMBER.test(input.trim()) && Number(input) >= 1
 
@@ -20,7 +21,7 @@ export function AddSeatsDialog({ event, onAdd, onClose }: {
     if (!valid) return
     setError(null)
     try {
-      await onAdd(Number(input))
+      await onAdd(Number(input), idempotencyKey)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Adding seats failed. Please try again.')
     }

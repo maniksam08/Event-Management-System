@@ -46,11 +46,12 @@ interface ApiOptions {
 const NETWORK_ERROR = "Can't reach the server. Check your connection and try again."
 
 export function createApi({ fetch: send = (...args) => fetch(...args), getToken, onUnauthorized }: ApiOptions) {
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
     const token = getToken()
     const headers: Record<string, string> = {}
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     if (token) headers.Authorization = `Bearer ${token}`
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
 
     let response: Response
     try {
@@ -88,10 +89,12 @@ export function createApi({ fetch: send = (...args) => fetch(...args), getToken,
     createEvent: (input: NewEventInput) => request<Event>('POST', '/api/events', input),
     updateEvent: (id: number, input: EventInput) => request<Event>('PUT', `/api/events/${id}`, input),
     deleteEvent: (id: number) => request<void>('DELETE', `/api/events/${id}`),
-    addSeats: (id: number, seats: number) => request<Event>('POST', `/api/events/${id}/add-seats`, { seats }),
+    /** Send the same key on every retry of one action: the API then applies it at most once. */
+    addSeats: (id: number, seats: number, idempotencyKey: string) =>
+      request<Event>('POST', `/api/events/${id}/add-seats`, { seats }, idempotencyKey),
 
-    bookTickets: (eventId: number, tickets: number) =>
-      request<Booking>('POST', `/api/events/${eventId}/book`, { tickets }),
+    bookTickets: (eventId: number, tickets: number, idempotencyKey: string) =>
+      request<Booking>('POST', `/api/events/${eventId}/book`, { tickets }, idempotencyKey),
     myBookings: () => request<Booking[]>('GET', '/api/bookings/me'),
     cancelBooking: (id: number) => request<Booking>('POST', `/api/bookings/${id}/cancel`),
   }

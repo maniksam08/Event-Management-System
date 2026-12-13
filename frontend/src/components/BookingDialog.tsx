@@ -7,12 +7,15 @@ import { Dialog } from './Dialog'
 
 interface Props {
   event: Event
-  onConfirm: (tickets: number) => Promise<void>
+  /** Called with the same idempotency key on every attempt made from this dialog. */
+  onConfirm: (tickets: number, idempotencyKey: string) => Promise<void>
   onClose: () => void
 }
 
 export function BookingDialog({ event, onConfirm, onClose }: Props) {
   const [input, setInput] = useState('1')
+  // One key per dialog: retries after an error reuse it, so a booking that did go through isn't made twice.
+  const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [submitting, setSubmitting] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
@@ -30,7 +33,7 @@ export function BookingDialog({ event, onConfirm, onClose }: Props) {
     setSubmitting(true)
     setServerError(null)
     try {
-      await onConfirm(tickets)
+      await onConfirm(tickets, idempotencyKey)
     } catch (error) {
       setServerError(error instanceof ApiError ? error.message : 'Booking failed. Please try again.')
       setSubmitting(false)

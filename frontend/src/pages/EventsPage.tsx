@@ -24,8 +24,8 @@ export function EventsPage() {
     void events.reload(filtered ? () => api.searchEvents(filters) : () => api.listEvents())
   }
 
-  async function book(event: Event, tickets: number) {
-    await api.bookTickets(event.id, tickets)
+  async function book(event: Event, tickets: number, idempotencyKey: string) {
+    await api.bookTickets(event.id, tickets, idempotencyKey)
     setBooking(null)
     setNotice(`Booked ${tickets} ${plural(tickets, 'ticket', 'tickets')} for ${event.name}.`)
     void events.reload() // seat counts have changed
@@ -61,7 +61,7 @@ export function EventsPage() {
       )}
 
       {booking && (
-        <BookingDialog event={booking} onConfirm={(tickets) => book(booking, tickets)} onClose={() => setBooking(null)} />
+        <BookingDialog event={booking} onConfirm={(tickets, key) => book(booking, tickets, key)} onClose={() => setBooking(null)} />
       )}
     </>
   )

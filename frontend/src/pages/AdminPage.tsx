@@ -40,8 +40,8 @@ export function AdminPage() {
     done(`Saved ${saved.name}.`)
   }
 
-  async function addSeats(event: Event, seats: number) {
-    const updated = await api.addSeats(event.id, seats)
+  async function addSeats(event: Event, seats: number, idempotencyKey: string) {
+    const updated = await api.addSeats(event.id, seats, idempotencyKey)
     done(`${updated.name} now has ${updated.seatsAvailable} seats available.`)
   }
 
@@ -99,7 +99,7 @@ export function AdminPage() {
         </Dialog>
       )}
       {panel?.kind === 'seats' && (
-        <AddSeatsDialog event={panel.event} onAdd={(seats) => addSeats(panel.event, seats)} onClose={() => setPanel(null)} />
+        <AddSeatsDialog event={panel.event} onAdd={(seats, key) => addSeats(panel.event, seats, key)} onClose={() => setPanel(null)} />
       )}
       {panel?.kind === 'delete' && (
         <ConfirmDialog
