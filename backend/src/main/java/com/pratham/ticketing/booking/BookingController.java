@@ -34,11 +34,7 @@ public class BookingController {
                                                 @RequestHeader(name = Idempotency.KEY_HEADER, required = false) UUID key,
                                                 @Valid @RequestBody BookTicketsRequest request) {
         BookingResult result = bookingService.book(userId(user), eventId, request.tickets(), key);
-        ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.CREATED);
-        if (result.replayed()) {
-            response.header(Idempotency.REPLAYED_HEADER, "true");
-        }
-        return response.body(result.booking());
+        return Idempotency.respond(HttpStatus.CREATED, result.booking(), result.replayed());
     }
 
     @GetMapping("/api/bookings/me")

@@ -64,11 +64,7 @@ public class EventController {
                                                   @RequestHeader(name = Idempotency.KEY_HEADER, required = false) UUID key,
                                                   @Valid @RequestBody AddSeatsRequest request) {
         EventService.SeatsAdded result = eventService.addSeats(Long.parseLong(admin.getSubject()), id, request.seats(), key);
-        ResponseEntity.BodyBuilder response = ResponseEntity.ok();
-        if (result.replayed()) {
-            response.header(Idempotency.REPLAYED_HEADER, "true");
-        }
-        return response.body(result.event());
+        return Idempotency.respond(HttpStatus.OK, result.event(), result.replayed());
     }
 
     @DeleteMapping("/{id}")
