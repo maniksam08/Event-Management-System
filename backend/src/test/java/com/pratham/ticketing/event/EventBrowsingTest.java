@@ -83,6 +83,12 @@ class EventBrowsingTest extends IntegrationTest {
     }
 
     @Test
+    void a_date_range_can_be_open_at_either_end() throws Exception {
+        search("from", venueDate(7)).andExpect(jsonPath("$[*].code", contains("ARIJIT-01", "JAVA-SUM-01")));
+        search("to", venueDate(7)).andExpect(jsonPath("$[*].code", contains("IPL-FINAL")));
+    }
+
+    @Test
     void searching_by_price_range_includes_both_ends() throws Exception {
         browse(get("/api/events/search").param("minPrice", "1499").param("maxPrice", "2500"))
                 .andExpect(jsonPath("$[*].code", contains("IPL-FINAL", "ARIJIT-01")));

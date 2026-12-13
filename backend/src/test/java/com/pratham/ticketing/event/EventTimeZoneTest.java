@@ -98,6 +98,31 @@ class EventTimeZoneTest extends IntegrationTest {
     }
 
     @Test
+    void in_the_hour_repeated_when_clocks_go_back_the_earlier_moment_is_used() throws Exception {
+        // UK clocks go back from 02:00 BST to 01:00 GMT on the last Sunday of October, so 01:30 happens twice:
+        // first at 00:30 UTC (BST), then at 01:30 UTC (GMT). The first one is used.
+        LocalDate clocksGoBack = LocalDate.of(IN_TWO_MONTHS.getYear() + 1, 10, 1)
+                .with(TemporalAdjusters.lastInMonth(DayOfWeek.SUNDAY));
+
+        create(at("X-01", clocksGoBack.atTime(1, 30), "Europe/London"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.startsAt").value(clocksGoBack + "T00:30:00Z"))
+                .andExpect(jsonPath("$.localStartsAt").value(clocksGoBack + "T01:30:00"));
+    }
+
+    @Test
+    void an_event_cannot_be_moved_into_the_past() throws Exception {
+        long id = createEvent(admin, event("ARJ-DEL-01"));
+        Map<String, Object> earlier = at("ARJ-DEL-01",
+                LocalDateTime.now(KOLKATA).minusDays(1).truncatedTo(ChronoUnit.MINUTES), "Asia/Kolkata");
+        earlier.remove("seatsAvailable");
+
+        send(put("/api/events/" + id).header("Authorization", bearer(admin)), earlier)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.localStartsAt").value("must be in the future"));
+    }
+
+    @Test
     void a_venue_time_carrying_a_utc_marker_or_offset_is_refused_rather_than_misread() throws Exception {
         String at = IN_TWO_MONTHS.atTime(14, 0).toString();
         for (String withZone : new String[]{at + ":00Z", at + ":00+05:30"}) {

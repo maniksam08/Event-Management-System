@@ -110,6 +110,24 @@ class IdempotentBookingTest extends IntegrationTest {
     }
 
     @Test
+    void retrying_after_the_booking_was_cancelled_replays_the_cancelled_booking_instead_of_booking_again() throws Exception {
+        String key = UUID.randomUUID().toString();
+        String booked = book(asha, key, 2).andReturn().getResponse().getContentAsString();
+        long bookingId = json.readTree(booked).get("id").asLong();
+        mvc.perform(post("/api/bookings/" + bookingId + "/cancel").header("Authorization", bearer(asha)))
+                .andExpect(status().isOk());
+
+        book(asha, key, 2)
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Idempotent-Replayed", "true"))
+                .andExpect(jsonPath("$.id").value(bookingId))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        assertThat(bookingCount()).isEqualTo(1);
+        assertThat(seatsLeft()).isEqualTo(500);
+    }
+
+    @Test
     void the_key_is_optional_for_clients_that_do_not_send_one() throws Exception {
         mvc.perform(post("/api/events/" + concert + "/book")
                         .header("Authorization", bearer(asha))
