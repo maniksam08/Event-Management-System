@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import type { Event } from '../api/types'
+import { newIdempotencyKey } from '../lib/idempotencyKey'
 import { Dialog } from './Dialog'
 import { TextField } from './Field'
 
@@ -12,7 +13,7 @@ export function AddSeatsDialog({ event, onAdd, onClose }: {
   onClose: () => void
 }) {
   const [input, setInput] = useState('')
-  const [idempotencyKey] = useState(() => crypto.randomUUID()) // reused on retry, see BookingDialog
+  const [idempotencyKey] = useState(newIdempotencyKey) // reused on retry, see BookingDialog
   const [error, setError] = useState<string | null>(null)
   const valid = WHOLE_NUMBER.test(input.trim()) && Number(input) >= 1
 

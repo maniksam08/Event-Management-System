@@ -3,6 +3,7 @@ import { ApiError } from '../api/client'
 import type { Event } from '../api/types'
 import { validateTicketCount } from '../lib/bookingRules'
 import { formatPrice, plural } from '../lib/format'
+import { newIdempotencyKey } from '../lib/idempotencyKey'
 import { Dialog } from './Dialog'
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
 export function BookingDialog({ event, onConfirm, onClose }: Props) {
   const [input, setInput] = useState('1')
   // One key per dialog: retries after an error reuse it, so a booking that did go through isn't made twice.
-  const [idempotencyKey] = useState(() => crypto.randomUUID())
+  const [idempotencyKey] = useState(newIdempotencyKey)
   const [submitting, setSubmitting] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
