@@ -98,6 +98,19 @@ class EventTimeZoneTest extends IntegrationTest {
     }
 
     @Test
+    void a_venue_time_carrying_a_utc_marker_or_offset_is_refused_rather_than_misread() throws Exception {
+        String at = IN_TWO_MONTHS.atTime(14, 0).toString();
+        for (String withZone : new String[]{at + ":00Z", at + ":00+05:30"}) {
+            Map<String, Object> body = at("X-01", IN_TWO_MONTHS.atTime(19, 30), "Asia/Kolkata");
+            body.put("localStartsAt", withZone);
+
+            create(body).andExpect(status().isBadRequest());
+        }
+        org.assertj.core.api.Assertions.assertThat(
+                jdbc.queryForObject("SELECT count(*) FROM events", Integer.class)).isZero();
+    }
+
+    @Test
     void the_past_is_judged_by_the_clock_at_the_venue() throws Exception {
         // An hour ago in India is still hours ahead in UTC, so a server reading it as UTC would wrongly accept it.
         LocalDateTime anHourAgoInIndia = LocalDateTime.now(KOLKATA).minusHours(1).truncatedTo(ChronoUnit.MINUTES);
