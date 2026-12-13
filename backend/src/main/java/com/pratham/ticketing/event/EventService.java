@@ -2,6 +2,7 @@ package com.pratham.ticketing.event;
 
 import com.pratham.ticketing.common.ConflictException;
 import com.pratham.ticketing.common.NotFoundException;
+import com.pratham.ticketing.common.UnprocessableRequestException;
 import com.pratham.ticketing.event.EventDtos.CreateEventRequest;
 import com.pratham.ticketing.event.EventDtos.EventResponse;
 import com.pratham.ticketing.event.EventDtos.UpdateEventRequest;
@@ -11,7 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class EventService {
@@ -19,10 +23,12 @@ public class EventService {
     private static final Sort SOONEST_FIRST = Sort.by("startsAt");
 
     private final EventRepository events;
+    private final SeatAdditionRepository seatAdditions;
     private final Clock clock;
 
-    public EventService(EventRepository events, Clock clock) {
+    public EventService(EventRepository events, SeatAdditionRepository seatAdditions, Clock clock) {
         this.events = events;
+        this.seatAdditions = seatAdditions;
         this.clock = clock;
     }
 
@@ -59,11 +65,34 @@ public class EventService {
         return EventResponse.from(saveGuardingCode(event));
     }
 
+    /**
+     * Adds seats and records who did it. Like booking, an idempotency key is checked after the event
+     * lock is taken, so a retry that races its original waits for it and then replays it.
+     * A replay answers with the event as it is now; the seats are not added again.
+     */
     @Transactional
-    public EventResponse addSeats(long id, int seats) {
+    public SeatsAdded addSeats(long adminId, long id, int seats, UUID idempotencyKey) {
         Event event = events.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+        Optional<SeatAddition> earlier = idempotencyKey == null
+                ? Optional.empty()
+                : seatAdditions.findByAddedByAndIdempotencyKey(adminId, idempotencyKey);
+        if (earlier.isPresent()) {
+            if (!earlier.get().isSameRequestAs(id, seats)) {
+                throw seatsKeyReused();
+            }
+            return new SeatsAdded(EventResponse.from(event), true);
+        }
         event.addSeats(seats);
-        return EventResponse.from(event);
+        try {
+            seatAdditions.saveAndFlush(new SeatAddition(id, adminId, seats, clock.instant(), idempotencyKey));
+        } catch (DataIntegrityViolationException keyAlreadyUsed) {
+            throw seatsKeyReused(); // same key used for another event at the same moment
+        }
+        return new SeatsAdded(EventResponse.from(event), false);
+    }
+
+    /** @param replayed true when this answer repeats an earlier addition made with the same idempotency key */
+    public record SeatsAdded(EventResponse event, boolean replayed) {
     }
 
     /** Locked like a booking, so no booking can slip in between the check and the delete. */
@@ -92,5 +121,9 @@ public class EventService {
 
     private static ConflictException codeInUse(String code) {
         return new ConflictException("Event code " + code + " is already in use");
+    }
+
+    private static UnprocessableRequestException seatsKeyReused() {
+        return new UnprocessableRequestException("These seats were already added with different details.");
     }
 }
