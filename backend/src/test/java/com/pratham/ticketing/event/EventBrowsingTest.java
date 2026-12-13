@@ -1,5 +1,6 @@
 package com.pratham.ticketing.event;
 
+import com.pratham.ticketing.support.EventFixtures;
 import com.pratham.ticketing.support.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -76,8 +77,8 @@ class EventBrowsingTest extends IntegrationTest {
     @Test
     void searching_by_date_range() throws Exception {
         browse(get("/api/events/search")
-                .param("from", NOW.plus(7, ChronoUnit.DAYS).toString())
-                .param("to", NOW.plus(15, ChronoUnit.DAYS).toString()))
+                .param("from", venueDate(7))
+                .param("to", venueDate(15)))
                 .andExpect(jsonPath("$[*].code", contains("ARIJIT-01")));
     }
 
@@ -105,8 +106,8 @@ class EventBrowsingTest extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("minPrice must not be greater than maxPrice"));
         browse(get("/api/events/search")
-                .param("from", NOW.plus(9, ChronoUnit.DAYS).toString())
-                .param("to", NOW.plus(1, ChronoUnit.DAYS).toString()))
+                .param("from", venueDate(9))
+                .param("to", venueDate(1)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("from must not be after to"));
     }
@@ -116,6 +117,11 @@ class EventBrowsingTest extends IntegrationTest {
         search("category", "CIRCUS").andExpect(status().isBadRequest());
         search("from", "next tuesday").andExpect(status().isBadRequest());
         search("minPrice", "-5").andExpect(status().isBadRequest());
+    }
+
+    /** The calendar date at the (Indian) venues, daysFromNow days ahead. */
+    private static String venueDate(int daysFromNow) {
+        return java.time.LocalDate.ofInstant(NOW.plus(daysFromNow, ChronoUnit.DAYS), EventFixtures.VENUE_ZONE).toString();
     }
 
     private ResultActions search(String filter, String value) throws Exception {
@@ -130,7 +136,7 @@ class EventBrowsingTest extends IntegrationTest {
                           int daysFromNow, int price) throws Exception {
         send(post("/api/events").header("Authorization", bearer(admin)), Map.of(
                 "code", code, "name", name, "venue", venue, "category", category,
-                "startsAt", NOW.plus(daysFromNow, ChronoUnit.DAYS).toString(),
+                "localStartsAt", EventFixtures.venueTime(NOW.plus(daysFromNow, ChronoUnit.DAYS)), "timeZone", "Asia/Kolkata",
                 "ticketPrice", price, "seatsAvailable", 100))
                 .andExpect(status().isCreated());
     }

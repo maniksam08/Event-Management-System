@@ -47,6 +47,7 @@ class EventManagementTest extends IntegrationTest {
                     .andExpect(jsonPath("$.venue").value("JLN Stadium, Delhi"))
                     .andExpect(jsonPath("$.category").value("CONCERT"))
                     .andExpect(jsonPath("$.startsAt").value(NEXT_MONTH.toString()))
+                    .andExpect(jsonPath("$.timeZone").value("Asia/Kolkata"))
                     .andExpect(jsonPath("$.ticketPrice").value(1499.00))
                     .andExpect(jsonPath("$.seatsAvailable").value(500));
         }
@@ -64,7 +65,7 @@ class EventManagementTest extends IntegrationTest {
         void incomplete_or_invalid_details_are_rejected_field_by_field() throws Exception {
             Map<String, Object> body = event("bad code!");
             body.put("name", " ");
-            body.put("startsAt", "2020-01-01T10:00:00Z");
+            body.put("localStartsAt", "2020-01-01T10:00");
             body.put("ticketPrice", -1);
             body.put("seatsAvailable", -5);
 
@@ -72,7 +73,7 @@ class EventManagementTest extends IntegrationTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors.code").exists())
                     .andExpect(jsonPath("$.errors.name").exists())
-                    .andExpect(jsonPath("$.errors.startsAt").exists())
+                    .andExpect(jsonPath("$.errors.localStartsAt").value("must be in the future"))
                     .andExpect(jsonPath("$.errors.ticketPrice").exists())
                     .andExpect(jsonPath("$.errors.seatsAvailable").exists());
         }
