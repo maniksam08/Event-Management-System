@@ -46,6 +46,26 @@ class VenueTimeRealignmentTest extends IntegrationTest {
     }
 
     @Test
+    void the_database_holds_the_venue_time_exactly_as_announced() {
+        String stored = jdbc.queryForObject("SELECT local_starts_at::text FROM events WHERE id = ?", String.class, eventId);
+        String storedMoment = jdbc.queryForObject(
+                "SELECT to_char(starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI') FROM events WHERE id = ?",
+                String.class, eventId);
+
+        assertThat(stored).isEqualTo(VENUE_TIME.toString().replace('T', ' ') + ":00");
+        assertThat(storedMoment).isEqualTo(VENUE_TIME.atZone(KOLKATA).toInstant().toString().substring(0, 16));
+    }
+
+    @Test
+    void venue_times_written_outside_the_application_are_read_back_unchanged() throws Exception {
+        jdbc.update("UPDATE events SET local_starts_at = ?::timestamp WHERE id = ?",
+                VENUE_TIME.withHour(9).withMinute(0).toString(), eventId);
+
+        mvc.perform(get("/api/events").header("Authorization", bearer(admin)))
+                .andExpect(jsonPath("$[0].localStartsAt").value(VENUE_TIME.withHour(9).withMinute(0) + ":00"));
+    }
+
+    @Test
     void the_announced_venue_time_is_kept_even_if_the_stored_moment_is_out_of_date() throws Exception {
         storedMomentIsOneHourOff(eventId);
 

@@ -98,6 +98,15 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Run tests in an unusual zone (UTC+12:45) on every machine, so any accidental
+                         conversion through the JVM's default zone shows up, even on UTC CI runners. -->
+                    <argLine>@{argLine} -Duser.timezone=Pacific/Chatham</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.13</version>
