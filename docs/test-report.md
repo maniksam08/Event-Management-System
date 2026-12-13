@@ -4,10 +4,10 @@ Generated from the actual result files of a local run (`mvn verify` against Post
 
 | Suite | Tests | Passed | Failed | Line coverage | Branch coverage |
 |---|---|---|---|---|---|
-| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 79 | 79 | 0 | 97.6% | 94.3% |
-| Frontend (Vitest, Testing Library) | 57 | 57 | 0 | 85.4% | 78.1% |
+| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 91 | 91 | 0 | 96.9% | 92.6% |
+| Frontend (Vitest, Testing Library) | 63 | 63 | 0 | 86.3% | 79.2% |
 
-Backend suite time: 35s (includes three concurrency tests and one deliberate 2-second lock timeout).
+Backend suite time: 36s (includes three concurrency tests and one deliberate 2-second lock timeout).
 
 ## Backend scenarios
 
@@ -92,6 +92,19 @@ Backend suite time: 35s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
+<details><summary><b>Feature: retrying a booking never books twice</b> (8/8 passed)</summary>
+
+- ✅ different keys are different bookings
+- ✅ sending the same booking twice with one key books once and replays the first answer
+- ✅ keys belong to one user so another user with the same key gets their own booking
+- ✅ a key that is not a uuid is a bad request
+- ✅ reusing a key for different details is refused and changes nothing
+- ✅ ten simultaneous retries with one key still book once
+- ✅ a refused booking does not use up its key
+- ✅ the key is optional for clients that do not send one
+
+</details>
+
 <details><summary><b>Feature: a user views their bookings</b> (4/4 passed)</summary>
 
 - ✅ each booking says whether it can still be cancelled
@@ -170,11 +183,21 @@ Backend suite time: 35s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
+<details><summary><b>Feature: retrying 'add seats' never adds them twice</b> (4/4 passed)</summary>
+
+- ✅ ten simultaneous retries with one key add the seats once
+- ✅ the same key twice adds the seats once and replays the answer
+- ✅ reusing a key for a different number of seats is refused
+- ✅ every addition is recorded with who added how many and when
+
+</details>
+
 ## Frontend scenarios
 
-<details><summary><b>api/client.test.ts</b> (7/7 passed)</summary>
+<details><summary><b>api/client.test.ts</b> (8/8 passed)</summary>
 
 - ✅ sends the bearer token and a JSON body
+- ✅ sends the idempotency key with bookings and seat additions, so retries are safe
 - ✅ leaves out search filters that are empty
 - ✅ treats 204 No Content as success with no body
 - ✅ turns an API problem into an ApiError carrying the server's message and field errors
@@ -184,13 +207,40 @@ Backend suite time: 35s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
-<details><summary><b>components/BookingDialog.test.tsx</b> (6/6 passed)</summary>
+<details><summary><b>lib/bookingRules.test.ts</b> (13/13 passed)</summary>
+
+- ✅ allows booking an upcoming event with seats left
+- ✅ refuses a sold-out event
+- ✅ refuses an event that has started, even at the exact start time
+- ✅ reports "already started" before "sold out" when both are true
+- ✅ accepts a whole number from 1 up to the seats available
+- ✅ rejects "" as not a whole number of at least 1
+- ✅ rejects "0" as not a whole number of at least 1
+- ✅ rejects "-2" as not a whole number of at least 1
+- ✅ rejects "2.5" as not a whole number of at least 1
+- ✅ rejects "abc" as not a whole number of at least 1
+- ✅ rejects "1e2" as not a whole number of at least 1
+- ✅ rejects " " as not a whole number of at least 1
+- ✅ rejects more tickets than seats available
+
+</details>
+
+<details><summary><b>lib/idempotencyKey.test.ts</b> (2/2 passed)</summary>
+
+- ✅ returns a random v4 UUID
+- ✅ still works where crypto.randomUUID is missing (plain http on a LAN address)
+
+</details>
+
+<details><summary><b>components/BookingDialog.test.tsx</b> (8/8 passed)</summary>
 
 - ✅ starts at one ticket and shows the total
 - ✅ updates the total as the number of tickets changes
 - ✅ the + and − buttons stay within 1 and the seats available
 - ✅ explains an invalid count and does not allow booking
 - ✅ books the chosen number of tickets
+- ✅ retries after a lost connection with the same key, so a booking that did go through is not repeated
+- ✅ uses a fresh key for each new booking
 - ✅ shows the server's reason when booking fails
 
 </details>
@@ -223,30 +273,13 @@ Backend suite time: 35s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
-<details><summary><b>lib/bookingRules.test.ts</b> (13/13 passed)</summary>
-
-- ✅ allows booking an upcoming event with seats left
-- ✅ refuses a sold-out event
-- ✅ refuses an event that has started, even at the exact start time
-- ✅ reports "already started" before "sold out" when both are true
-- ✅ accepts a whole number from 1 up to the seats available
-- ✅ rejects "" as not a whole number of at least 1
-- ✅ rejects "0" as not a whole number of at least 1
-- ✅ rejects "-2" as not a whole number of at least 1
-- ✅ rejects "2.5" as not a whole number of at least 1
-- ✅ rejects "abc" as not a whole number of at least 1
-- ✅ rejects "1e2" as not a whole number of at least 1
-- ✅ rejects " " as not a whole number of at least 1
-- ✅ rejects more tickets than seats available
-
-</details>
-
-<details><summary><b>pages/AdminPage.test.tsx</b> (5/5 passed)</summary>
+<details><summary><b>pages/AdminPage.test.tsx</b> (6/6 passed)</summary>
 
 - ✅ adds a new event
 - ✅ shows the server's reason, e.g. a duplicate event code
 - ✅ edits an event without touching its seats
 - ✅ adds seats to an event
+- ✅ retries adding seats with the same key after a failure
 - ✅ deletes an event after confirmation, or explains why it cannot
 
 </details>

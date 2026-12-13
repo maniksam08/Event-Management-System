@@ -14,7 +14,7 @@ Built test-first: every feature started as a failing test, and the git history s
 | **Tests** | JUnit 5 + MockMvc against a real PostgreSQL; Vitest + Testing Library |
 | **Delivery** | Docker (API + nginx), docker-compose, GitHub Actions CI/CD to GHCR |
 
-**Test results:** 79 backend tests (97.6% line, 94.3% branch coverage) and 57 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
+**Test results:** 91 backend tests (96.9% line, 92.6% branch coverage) and 63 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
 
 > **A note on the backend language.** The kata lists Node/TypeScript, Python or Ruby for the backend. I chose Java + Spring Boot on purpose: it is the stack I know best and the one named first in the job description. That let me spend the time on TDD discipline and design quality rather than on learning a framework. Everything else follows the brief.
 
@@ -101,8 +101,8 @@ All endpoints except register and login need `Authorization: Bearer <token>`.
 | POST | `/api/events` | admin | `{code, name, venue, category, startsAt, ticketPrice, seatsAvailable}` |
 | PUT | `/api/events/{id}` | admin | Same fields minus `seatsAvailable` |
 | DELETE | `/api/events/{id}` | admin | `204`; `409` while the event has confirmed bookings |
-| POST | `/api/events/{id}/add-seats` | admin | `{seats}` |
-| POST | `/api/events/{id}/book` | signed in | `{tickets}` → `201` booking |
+| POST | `/api/events/{id}/add-seats` | admin | `{seats}`; optional `Idempotency-Key` header (see below) |
+| POST | `/api/events/{id}/book` | signed in | `{tickets}` → `201` booking; optional `Idempotency-Key` header (see below) |
 | GET | `/api/bookings/me` | signed in | Own bookings, newest first, each with a `cancellable` flag |
 | POST | `/api/bookings/{id}/cancel` | booking owner | → updated booking |
 | GET | `/actuator/health` | anyone | Liveness/readiness for orchestrators |
@@ -114,7 +114,9 @@ Every error has the same [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) shap
 { "status": 400, "title": "Bad Request", "detail": "Some fields are invalid", "errors": { "code": "must be 3-20 letters, digits or dashes" } }
 ```
 
-`400` invalid input · `401` not signed in / bad credentials · `403` not allowed · `404` not found · `409` conflicts with current state · `503` + `Retry-After` when an event is too busy to lock in time.
+`400` invalid input · `401` not signed in / bad credentials · `403` not allowed · `404` not found · `409` conflicts with current state · `422` idempotency key reused for different details · `503` + `Retry-After` when an event is too busy to lock in time.
+
+**Safe retries.** Booking and add-seats accept an `Idempotency-Key: <uuid>` header. Send the same key on every attempt of one action. If the first attempt already succeeded (say the response was lost on a flaky connection), the retry gets the original result back with `Idempotent-Replayed: true` and nothing is done twice. Reusing a key for different details is `422`. Keys are scoped per user. The header is optional, so plain API clients keep working; the web app always sends it.
 
 ---
 
@@ -129,6 +131,8 @@ Every error has the same [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) shap
 | Only the owner cancels, only before start, never twice; tickets go back | `Booking.cancel` | `BookingTest`, `CancelBookingTest` |
 | No overselling under concurrency | Event row lock (`SELECT … FOR UPDATE`) | `ConcurrentBookingTest`: 20 users, 5 seats, exactly 5 succeed |
 | A double cancel returns tickets once | Same event lock | `CancelBookingTest` |
+| A retried booking (lost response) never books twice | `Idempotency-Key`, checked after the event lock, plus a unique index on (user, key) | `IdempotentBookingTest`, incl. 10 simultaneous retries |
+| A retried add-seats never adds twice; every addition is audited | `seat_additions` table with the same pattern | `IdempotentAddSeatsTest` |
 | Admin-only actions | `@PreAuthorize("hasRole('ADMIN')")` | 403/401 scenarios in each admin test |
 | Database as last line of defence | `CHECK (seats_available >= 0)`, `CHECK (tickets >= 1)`, etc. | Flyway migrations |
 
@@ -151,6 +155,8 @@ The lock keeps the rules in plain, unit-tested Java.
 
 **Waiting is bounded.** A stuck transaction must not make requests pile up. `SET LOCAL lock_timeout = '2s'` caps the wait, and a timeout becomes `503` with `Retry-After`. The standard JPA lock-timeout hint was tried first: Hibernate's PostgreSQL dialect silently ignores it, which the test caught (see commit `66f6aa3` → `f07eab2`).
 
+**Idempotency: the key is checked after the lock.** A retry that races its own original waits on the same event lock, then finds the committed booking and replays it. Checking the key before the lock would let both attempts miss each other; the unique index would then reject the retry as "different details". The 10-simultaneous-retries test catches exactly that, and was confirmed to fail when the order was swapped. The partial unique index on `(user_id, idempotency_key)` still guards the one case the lock can't serialise: a single key reused for two different events.
+
 **Rules live in the domain.** `Event.reserveSeats`, `Booking.confirm` and `Booking.cancel` hold the rules and are unit-tested without Spring. Services coordinate transactions and repositories. Controllers only translate HTTP.
 
 **Time is injected.** A single `Clock` bean decides "now" for upcoming events, booking, cancelling and token expiry. The frontend refreshes its own "now" every 30 seconds, so a Book button turns into "Already started" on an open page.
@@ -161,7 +167,7 @@ The lock keeps the rules in plain, unit-tested Java.
 - BCrypt hashing; passwords are capped at 72 characters, BCrypt's real limit.
 - Login gives the same message, and similar timing, for unknown emails and wrong passwords, so accounts can't be enumerated.
 - A `role` field sent to `/register` is ignored, so nobody can self-promote.
-- Stateless JWT; CSRF is off because no cookies are used.
+- **CSRF:** protection is off on purpose. The JWT travels in an `Authorization` header that the app's code adds itself, never in a cookie, so a malicious site can't make the browser send it. The trade-off is that a token in `localStorage` is readable by any script on the page, so XSS is the risk to close: React escapes all output, nothing inserts raw HTML, there are no third-party scripts (fonts are bundled), tokens expire after 2 hours, and nginx sends a strict **Content-Security-Policy** that only allows the app's own scripts, styles, fonts and API. Moving the token to an HttpOnly cookie would bring CSRF back, and would then need `SameSite=Strict` plus a CSRF token.
 
 **SOLID, concretely:**
 - *Single responsibility:* controller, service and domain each do one job.
@@ -180,7 +186,7 @@ The lock keeps the rules in plain, unit-tested Java.
 
 ## How it was built (TDD)
 
-The history has 38 commits: **16 RED → 16 GREEN, 3 REFACTOR**, plus scaffold, a UI polish pass and delivery.
+The history has 50 commits: **20 RED → 20 GREEN, 4 REFACTOR**, plus scaffold, a UI polish pass, delivery, a security-header fix and docs.
 
 ```bash
 git log --oneline --reverse          # the whole journey
@@ -199,6 +205,8 @@ Places where a test changed the design, all recorded in the commit messages:
 - Both concurrency tests were checked by temporarily removing the lock: the race test then lets more than 5 bookings through, and the double-cancel test failed 3 out of 3 runs.
 - The lock-timeout test first hung the build (a thread blocked in a JDBC read can't be interrupted) and was rewritten to fail cleanly.
 - A frontend empty-state test encoded wrong copy and was split into two scenarios.
+- A review after the first version found that a retried booking could book twice. Idempotency keys were added test-first (`97ec48e` onwards). The frontend cycle also caught that `crypto.randomUUID()` doesn't exist on plain-http pages, so keys now have a fallback.
+- A real nginx check showed the security headers never reached the app pages: nginx drops inherited `add_header` lines in any block that sets its own. They are now included per location, together with the CSP.
 
 ---
 
@@ -212,7 +220,8 @@ backend/
     booking/     Booking aggregate, book / list / cancel
     common/      ApiException family + one RFC 7807 handler
     config/      security, JWT and clock configuration
-  src/main/resources/db/migration/   V1 users, V2 events, V3 bookings
+  src/main/resources/db/migration/   V1 users, V2 events, V3 bookings,
+                                     V4 booking idempotency key, V5 seat additions (audit + key)
   src/test/java/...                  scenario tests (same packages) + support/
 frontend/
   src/api/         typed client + response types
@@ -240,7 +249,9 @@ Runtime resilience:
 - containers restart on failure and start in dependency order;
 - non-root API container with the heap sized from the container limit;
 - bounded DB connection and lock waits;
-- nginx serves the frontend and proxies `/api`, so the browser sees one origin and needs no CORS.
+- nginx serves the frontend and proxies `/api`, so the browser sees one origin and needs no CORS;
+- CSP and other security headers on every app route, verified in a real browser;
+- booking and add-seats are safe to retry (idempotency keys).
 
 ---
 
