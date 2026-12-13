@@ -6,14 +6,16 @@ import { BookingDialog } from '../components/BookingDialog'
 import { EventTicket } from '../components/EventTicket'
 import { LoadError, Notice } from '../components/Notice'
 import { hasAnyFilter, SearchForm } from '../components/SearchForm'
+import { ShowMore } from '../components/ShowMore'
 import { plural } from '../lib/format'
-import { useLoad } from '../lib/useLoad'
+import { usePagedList, type FetchPage } from '../lib/usePagedList'
 import { useNow } from '../lib/useNow'
 
 export function EventsPage() {
   const api = useApi()
   const now = useNow()
-  const events = useLoad(() => api.listEvents())
+  const listAll: FetchPage<Event> = (...page) => api.listEvents(...page)
+  const events = usePagedList(listAll)
   const [searching, setSearching] = useState(false)
   const [booking, setBooking] = useState<Event | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -21,20 +23,25 @@ export function EventsPage() {
   function search(filters: SearchFilters) {
     const filtered = hasAnyFilter(filters)
     setSearching(filtered)
-    void events.reload(filtered ? () => api.searchEvents(filters) : () => api.listEvents())
+    void events.setFetcher(filtered ? (...page) => api.searchEvents(filters, ...page) : listAll)
   }
 
   async function book(event: Event, tickets: number, idempotencyKey: string) {
     await api.bookTickets(event.id, tickets, idempotencyKey)
     setBooking(null)
     setNotice(`Booked ${tickets} ${plural(tickets, 'ticket', 'tickets')} for ${event.name}.`)
-    void events.reload() // seat counts have changed
+    // Show the seats this booking took without reloading every page the user has scrolled through.
+    events.setData((page) => page && {
+      ...page,
+      items: page.items.map((e) => (e.id === event.id ? { ...e, seatsAvailable: e.seatsAvailable - tickets } : e)),
+    })
   }
 
-  const list = events.data ?? []
+  const list = events.data?.items ?? []
+  const total = events.data?.totalItems ?? 0
   const summary = searching
-    ? `${list.length} ${plural(list.length, 'event', 'events')} found`
-    : `${list.length} upcoming ${plural(list.length, 'event', 'events')}`
+    ? `${total} ${plural(total, 'event', 'events')} found`
+    : `${total} upcoming ${plural(total, 'event', 'events')}`
 
   return (
     <>
@@ -55,9 +62,12 @@ export function EventsPage() {
           {searching ? 'No upcoming events match. Try fewer filters.' : 'No upcoming events yet. Check back soon.'}
         </p>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-2">
-          {list.map((event) => <EventTicket key={event.id} event={event} now={now} onBook={setBooking} />)}
-        </div>
+        <>
+          <div className="grid gap-5 lg:grid-cols-2">
+            {list.map((event) => <EventTicket key={event.id} event={event} now={now} onBook={setBooking} />)}
+          </div>
+          {events.hasMore && <ShowMore onClick={() => void events.loadMore()} busy={events.loadingMore} error={events.loadMoreError} />}
+        </>
       )}
 
       {booking && (

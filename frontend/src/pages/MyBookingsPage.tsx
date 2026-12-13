@@ -10,7 +10,7 @@ import { useLoad } from '../lib/useLoad'
 
 export function MyBookingsPage() {
   const api = useApi()
-  const bookings = useLoad(() => api.myBookings())
+  const bookings = useLoad((signal) => api.myBookings(signal))
   const [cancelling, setCancelling] = useState<Booking | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 

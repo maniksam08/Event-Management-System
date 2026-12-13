@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createApi, type Api } from '../api/client'
 import type { AuthResponse, User } from '../api/types'
-import { loadSession, saveSession } from './session'
+import { loadSession, saveSession, SESSION_KEY } from './session'
 
 export interface Auth {
   user: User | null
@@ -40,6 +40,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     token.current = null
     saveSession(null)
     setSession(null)
+  }, [])
+
+  // Signing in or out in another tab changes localStorage there; follow it here straight away.
+  useEffect(() => {
+    const followOtherTabs = (e: StorageEvent) => {
+      if (e.key !== SESSION_KEY && e.key !== null) return // null: storage was cleared entirely
+      const next = loadSession()
+      token.current = next?.token ?? null
+      setSession(next)
+    }
+    window.addEventListener('storage', followOtherTabs)
+    return () => window.removeEventListener('storage', followOtherTabs)
   }, [])
 
   const api = useMemo(() => createApi({ getToken: () => token.current, onUnauthorized: signOut }), [signOut])

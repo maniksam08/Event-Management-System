@@ -7,9 +7,10 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog } from '../components/Dialog'
 import { EventForm } from '../components/EventForm'
 import { LoadError, Notice } from '../components/Notice'
+import { ShowMore } from '../components/ShowMore'
 import { categoryOf } from '../lib/categories'
 import { formatDateTime, formatPrice } from '../lib/format'
-import { useLoad } from '../lib/useLoad'
+import { usePagedList } from '../lib/usePagedList'
 
 type Panel =
   | { kind: 'create' }
@@ -19,7 +20,7 @@ type Panel =
 
 export function AdminPage() {
   const api = useApi()
-  const events = useLoad(() => api.listEvents())
+  const events = usePagedList((...page) => api.listEvents(...page))
   const [panel, setPanel] = useState<Panel | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -64,11 +65,12 @@ export function AdminPage() {
         <LoadError message={`Couldn’t load events. ${events.error}`} onRetry={() => void events.reload()} />
       ) : events.loading && !events.data ? (
         <p className="text-ink-soft">Loading events…</p>
-      ) : events.data?.length === 0 ? (
+      ) : events.data?.items.length === 0 ? (
         <p className="bg-paper rounded-2xl p-8">No upcoming events. Add the first one with New event.</p>
       ) : (
+        <>
         <ul className="bg-paper divide-line divide-y rounded-2xl">
-          {events.data?.map((event) => (
+          {events.data?.items.map((event) => (
             <li key={event.id} className="flex flex-col gap-3 p-5 md:flex-row md:items-center">
               <div className="flex-1">
                 <p className="text-sm font-semibold" style={{ color: categoryOf(event.category).colour }}>
@@ -88,6 +90,8 @@ export function AdminPage() {
             </li>
           ))}
         </ul>
+        {events.hasMore && <ShowMore onClick={() => void events.loadMore()} busy={events.loadingMore} error={events.loadMoreError} />}
+        </>
       )}
 
       {panel?.kind === 'create' && (
