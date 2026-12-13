@@ -1,6 +1,8 @@
 package com.pratham.ticketing.event;
 
 import com.pratham.ticketing.common.Idempotency;
+import com.pratham.ticketing.common.PageQuery;
+import com.pratham.ticketing.common.PageResponse;
 import com.pratham.ticketing.event.EventDtos.AddSeatsRequest;
 import com.pratham.ticketing.event.EventDtos.CreateEventRequest;
 import com.pratham.ticketing.event.EventDtos.EventResponse;
@@ -22,7 +24,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -36,13 +37,13 @@ public class EventController {
     }
 
     @GetMapping
-    public List<EventResponse> list() {
-        return eventService.list();
+    public PageResponse<EventResponse> list(@Valid PageQuery page) {
+        return eventService.list(page);
     }
 
     @GetMapping("/search")
-    public List<EventResponse> search(@Valid EventSearchCriteria criteria) {
-        return eventService.search(criteria);
+    public PageResponse<EventResponse> search(@Valid EventSearchCriteria criteria, @Valid PageQuery page) {
+        return eventService.search(criteria, page);
     }
 
     @PostMapping

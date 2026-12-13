@@ -2,6 +2,8 @@ package com.pratham.ticketing.event;
 
 import com.pratham.ticketing.common.ConflictException;
 import com.pratham.ticketing.common.NotFoundException;
+import com.pratham.ticketing.common.PageQuery;
+import com.pratham.ticketing.common.PageResponse;
 import com.pratham.ticketing.common.UnprocessableRequestException;
 import com.pratham.ticketing.event.EventDtos.CreateEventRequest;
 import com.pratham.ticketing.event.EventDtos.EventResponse;
@@ -13,14 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class EventService {
 
-    private static final Sort SOONEST_FIRST = Sort.by("startsAt");
+    /** id breaks ties, so events sharing a start time keep a fixed order and pages never overlap or skip. */
+    private static final Sort SOONEST_FIRST = Sort.by("startsAt").and(Sort.by("id"));
 
     private final EventRepository events;
     private final SeatAdditionRepository seatAdditions;
@@ -34,15 +36,16 @@ public class EventService {
 
     /** Upcoming events, soonest first. Listing is just a search with no filters. */
     @Transactional(readOnly = true)
-    public List<EventResponse> list() {
-        return search(EventSearchCriteria.NONE);
+    public PageResponse<EventResponse> list(PageQuery page) {
+        return search(EventSearchCriteria.NONE, page);
     }
 
     @Transactional(readOnly = true)
-    public List<EventResponse> search(EventSearchCriteria criteria) {
+    public PageResponse<EventResponse> search(EventSearchCriteria criteria, PageQuery page) {
         criteria.requireConsistentRanges();
-        return events.findAll(EventSpecifications.upcomingMatching(criteria, clock.instant()), SOONEST_FIRST)
-                .stream().map(EventResponse::from).toList();
+        return PageResponse.of(
+                events.findAll(EventSpecifications.upcomingMatching(criteria, clock.instant()), page.toPageRequest(SOONEST_FIRST)),
+                EventResponse::from);
     }
 
     @Transactional
