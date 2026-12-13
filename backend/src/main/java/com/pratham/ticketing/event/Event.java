@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 @Entity
@@ -38,6 +39,11 @@ public class Event {
     @Column(nullable = false)
     private Category category;
 
+    /** The announced start on the venue's clock, in {@link #timeZone}. The source of truth. */
+    @Column(name = "local_starts_at", nullable = false)
+    private LocalDateTime localStartsAt;
+
+    /** The exact moment, derived from localStartsAt and the zone's rules; stored for queries and sorting. */
     @Column(name = "starts_at", nullable = false)
     private Instant startsAt;
 
@@ -64,8 +70,9 @@ public class Event {
         this.name = details.name();
         this.venue = details.venue();
         this.category = details.category();
-        this.startsAt = details.startsAt();
+        this.localStartsAt = details.localStartsAt();
         this.timeZone = details.timeZone().getId();
+        this.startsAt = VenueTime.toInstant(localStartsAt, details.timeZone());
         this.ticketPrice = details.ticketPrice();
     }
 
@@ -121,6 +128,23 @@ public class Event {
 
     public Instant getStartsAt() {
         return startsAt;
+    }
+
+    /**
+     * Recomputes the exact moment from the venue time with the time-zone rules this JVM has now.
+     * Returns whether it changed, which happens only after a rule change (e.g. a country drops daylight saving).
+     */
+    public boolean realignStartWithZoneRules() {
+        Instant current = VenueTime.toInstant(localStartsAt, getTimeZone());
+        if (current.equals(startsAt)) {
+            return false;
+        }
+        startsAt = current;
+        return true;
+    }
+
+    public LocalDateTime getLocalStartsAt() {
+        return localStartsAt;
     }
 
     public ZoneId getTimeZone() {

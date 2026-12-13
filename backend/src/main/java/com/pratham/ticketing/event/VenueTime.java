@@ -21,8 +21,4 @@ final class VenueTime {
     static Instant toInstant(LocalDateTime venueTime, ZoneId zone) {
         return venueTime.atZone(zone).toInstant();
     }
-
-    static LocalDateTime atVenue(Instant moment, ZoneId zone) {
-        return LocalDateTime.ofInstant(moment, zone);
-    }
 }

@@ -64,22 +64,20 @@ public final class EventDtos {
 
     private static EventDetails details(String code, String name, String venue, Category category,
                                         LocalDateTime localStartsAt, String timeZone, BigDecimal ticketPrice) {
-        ZoneId zone = ZoneId.of(timeZone);
-        return new EventDetails(code, name, venue, category, VenueTime.toInstant(localStartsAt, zone), zone, ticketPrice);
+        return new EventDetails(code, name, venue, category, localStartsAt, ZoneId.of(timeZone), ticketPrice);
     }
 
     public record AddSeatsRequest(@NotNull @Min(1) @Max(Event.MAX_SEATS) Integer seats) {
     }
 
-    /** startsAt is the exact moment; localStartsAt is how the venue's clocks read then (for display and editing). */
+    /** localStartsAt is the announced venue time (the truth); startsAt is the exact moment derived from it. */
     public record EventResponse(Long id, String code, String name, String venue, Category category,
                                 Instant startsAt, String timeZone, LocalDateTime localStartsAt,
                                 BigDecimal ticketPrice, int seatsAvailable) {
 
         static EventResponse from(Event event) {
-            ZoneId zone = event.getTimeZone();
             return new EventResponse(event.getId(), event.getCode(), event.getName(), event.getVenue(),
-                    event.getCategory(), event.getStartsAt(), zone.getId(), VenueTime.atVenue(event.getStartsAt(), zone),
+                    event.getCategory(), event.getStartsAt(), event.getTimeZone().getId(), event.getLocalStartsAt(),
                     event.getTicketPrice(), event.getSeatsAvailable());
         }
     }
