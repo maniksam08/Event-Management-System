@@ -8,6 +8,7 @@ import com.pratham.ticketing.event.EventDtos.CreateEventRequest;
 import com.pratham.ticketing.event.EventDtos.EventResponse;
 import com.pratham.ticketing.event.EventDtos.UpdateEventRequest;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,12 +38,13 @@ public class EventController {
     }
 
     @GetMapping
-    public PageResponse<EventResponse> list(@Valid PageQuery page) {
+    public PageResponse<EventResponse> list(@ParameterObject @Valid PageQuery page) {
         return eventService.list(page);
     }
 
     @GetMapping("/search")
-    public PageResponse<EventResponse> search(@Valid EventSearchCriteria criteria, @Valid PageQuery page) {
+    public PageResponse<EventResponse> search(@ParameterObject @Valid EventSearchCriteria criteria,
+                                              @ParameterObject @Valid PageQuery page) {
         return eventService.search(criteria, page);
     }
 
