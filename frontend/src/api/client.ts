@@ -1,4 +1,4 @@
-import type { AuthResponse, Booking, Category, Event } from './types'
+import type { AuthResponse, Booking, Category, Event, EventInput, NewEventInput } from './types'
 
 /** A failed API call, carrying the server's own explanation when it gave one. */
 export class ApiError extends Error {
@@ -12,20 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-export interface EventInput {
-  code: string
-  name: string
-  venue: string
-  category: Category
-  /** Wall-clock time at the venue, e.g. 2027-01-10T19:30; the server reads it in timeZone. */
-  localStartsAt: string
-  timeZone: string
-  ticketPrice: number
-}
-
-export interface NewEventInput extends EventInput {
-  seatsAvailable: number
-}
+export type { EventInput, NewEventInput } from './types'
 
 /** Search filters as typed in the form; blank ones are ignored. Dates (yyyy-MM-dd) are venue dates. */
 export interface SearchFilters {

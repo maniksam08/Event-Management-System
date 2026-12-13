@@ -1,50 +1,19 @@
-/** Shapes returned by the backend API. */
+/**
+ * API shapes, taken from the types generated out of api/openapi.json (npm run gen:api),
+ * so the frontend can't drift from what the backend actually sends.
+ */
+import type { components } from './schema'
 
-export type Role = 'USER' | 'ADMIN'
-export type Category = 'CONCERT' | 'CONFERENCE' | 'SPORTS' | 'THEATRE'
-export type BookingStatus = 'CONFIRMED' | 'CANCELLED'
+type Schemas = components['schemas']
 
-export interface User {
-  id: number
-  name: string
-  email: string
-  role: Role
-}
+export type User = Schemas['UserResponse']
+export type AuthResponse = Schemas['AuthResponse']
+export type Event = Schemas['EventResponse']
+export type Booking = Schemas['BookingResponse']
+export type Role = User['role']
+export type Category = Event['category']
+export type BookingStatus = Booking['status']
 
-export interface AuthResponse {
-  token: string
-  expiresAt: string
-  user: User
-}
-
-export interface Event {
-  id: number
-  code: string
-  name: string
-  venue: string
-  category: Category
-  /** The exact moment (UTC instant). */
-  startsAt: string
-  /** The venue's IANA time zone, e.g. Asia/Kolkata. */
-  timeZone: string
-  /** What the venue's clocks read at startsAt, e.g. 2027-01-10T19:30:00. */
-  localStartsAt: string
-  ticketPrice: number
-  seatsAvailable: number
-}
-
-export interface Booking {
-  id: number
-  eventId: number
-  eventCode: string
-  eventName: string
-  venue: string
-  eventStartsAt: string
-  eventTimeZone: string
-  tickets: number
-  totalPrice: number
-  status: BookingStatus
-  bookedAt: string
-  cancelledAt: string | null
-  cancellable: boolean
-}
+/** Venue wall-clock time (localStartsAt, e.g. 2027-01-10T19:30) is read by the server in timeZone. */
+export type NewEventInput = Schemas['CreateEventRequest']
+export type EventInput = Schemas['UpdateEventRequest']
