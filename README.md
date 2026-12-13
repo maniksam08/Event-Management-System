@@ -54,11 +54,10 @@ API=http://localhost:3000 ADMIN_EMAIL=... ADMIN_PASSWORD=... scripts/seed-demo.s
 Requirements: Java 21, Maven 3.9+, Node 22+, PostgreSQL 16.
 
 ```bash
-# 1. Databases (one for the app, one for tests)
+# 1. Database for the app (tests start their own in Docker)
 psql -U postgres -c "CREATE USER ticketing WITH PASSWORD 'ticketing';"
 psql -U postgres -c "CREATE DATABASE ticketing OWNER ticketing;"
-psql -U postgres -c "CREATE DATABASE ticketing_test OWNER ticketing;"
-#    or: docker compose up db   (then create ticketing_test the same way)
+#    or: docker compose up db
 
 # 2. API on :8080 (Flyway creates the schema on start)
 cd backend
@@ -80,11 +79,11 @@ npm run dev
 ### Run the tests
 
 ```bash
-cd backend && mvn verify       # needs the ticketing_test database; coverage in target/site/jacoco
+cd backend && mvn verify       # needs Docker running; coverage in target/site/jacoco
 cd frontend && npm test        # or: npm run coverage
 ```
 
-Override the test database with `TEST_DB_URL`, `TEST_DB_USERNAME` and `TEST_DB_PASSWORD`.
+The backend tests start their own PostgreSQL 16 in Docker (Testcontainers), so no database setup is needed. To use an existing database instead, set `TEST_DB_URL`, `TEST_DB_USERNAME` and `TEST_DB_PASSWORD`.
 
 ---
 
@@ -252,7 +251,7 @@ scripts/           demo data
 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
-1. **Backend:** `mvn verify` against a PostgreSQL 16 service container; test and coverage reports uploaded as artifacts.
+1. **Backend:** `mvn verify`, with PostgreSQL 16 started by Testcontainers exactly as on a developer machine; test and coverage reports uploaded as artifacts.
 2. **Frontend:** `npm ci`, typecheck, tests with coverage, production build.
 3. **Images:** both Docker images are built. On `main`, and only after jobs 1 and 2 pass, they are pushed to GitHub Container Registry tagged `latest` and the commit SHA.
 
