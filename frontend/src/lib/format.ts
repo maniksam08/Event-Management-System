@@ -6,11 +6,14 @@ export function formatPrice(amount: number): string {
   return Number.isInteger(amount) ? rupees.format(amount) : rupeesAndPaise.format(amount)
 }
 
-/** "Wed 10 Mar 2027, 7:30 pm" in the viewer's own time zone. */
-export function formatDateTime(iso: string): string {
+/**
+ * "Wed 10 Mar 2027, 7:30 pm IST": the moment as the venue's clocks show it, with the zone,
+ * so a ticket reads the same wherever the viewer is.
+ */
+export function formatDateTime(iso: string, timeZone: string): string {
   const date = new Date(iso)
-  const day = date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
-  const time = date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+  const day = date.toLocaleDateString('en-IN', { timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+  const time = date.toLocaleTimeString('en-IN', { timeZone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
   return `${day.replace(/,/g, '')}, ${time}`
 }
 

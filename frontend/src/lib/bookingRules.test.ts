@@ -5,7 +5,8 @@ import { bookingAvailability, validateTicketCount } from './bookingRules'
 const now = new Date('2027-03-01T10:00:00Z')
 const event = (overrides: Partial<Event> = {}): Event => ({
   id: 1, code: 'ARJ-01', name: 'Arijit Singh Live', venue: 'JLN Stadium', category: 'CONCERT',
-  startsAt: '2027-03-10T14:00:00Z', ticketPrice: 1499, seatsAvailable: 20, ...overrides,
+  startsAt: '2027-03-10T14:00:00Z', timeZone: 'Asia/Kolkata', localStartsAt: '2027-03-10T19:30:00',
+  ticketPrice: 1499, seatsAvailable: 20, ...overrides,
 })
 
 describe('bookingAvailability', () => {

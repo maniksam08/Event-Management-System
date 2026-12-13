@@ -23,7 +23,12 @@ export interface Event {
   name: string
   venue: string
   category: Category
+  /** The exact moment (UTC instant). */
   startsAt: string
+  /** The venue's IANA time zone, e.g. Asia/Kolkata. */
+  timeZone: string
+  /** What the venue's clocks read at startsAt, e.g. 2027-01-10T19:30:00. */
+  localStartsAt: string
   ticketPrice: number
   seatsAvailable: number
 }
@@ -35,6 +40,7 @@ export interface Booking {
   eventName: string
   venue: string
   eventStartsAt: string
+  eventTimeZone: string
   tickets: number
   totalPrice: number
   status: BookingStatus

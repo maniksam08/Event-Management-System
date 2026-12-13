@@ -2,19 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { ApiError, type NewEventInput } from '../api/client'
 import type { Category, Event } from '../api/types'
 import { CATEGORIES } from '../lib/categories'
+import { browserTimeZone, timeZoneOptions } from '../lib/timeZones'
 import { SelectField, TextField } from './Field'
 
 interface Props {
   /** The event being edited; omitted when adding a new one. */
   event?: Event
   onSubmit: (values: NewEventInput) => Promise<void>
-}
-
-/** ISO instant -> the "yyyy-MM-ddTHH:mm" local value a datetime-local input expects. */
-function toLocalInput(iso: string): string {
-  const d = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 /** Empty fields become null so the API reports them as missing instead of reading them as 0. */
@@ -26,10 +20,13 @@ export function EventForm({ event, onSubmit }: Props) {
     name: event?.name ?? '',
     venue: event?.venue ?? '',
     category: (event?.category ?? 'CONCERT') as Category,
-    startsAt: event ? toLocalInput(event.startsAt) : '',
+    // Venue wall-clock time, exactly as the admin types it; a datetime-local input wants yyyy-MM-ddTHH:mm.
+    localStartsAt: event ? event.localStartsAt.slice(0, 16) : '',
+    timeZone: event?.timeZone ?? browserTimeZone(),
     ticketPrice: event ? String(event.ticketPrice) : '',
     seatsAvailable: '',
   })
+  const [zones] = useState(() => timeZoneOptions(form.timeZone))
   const [error, setError] = useState<ApiError | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (field: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [field]: e.target.value })
@@ -38,14 +35,14 @@ export function EventForm({ event, onSubmit }: Props) {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const startsAt = form.startsAt ? new Date(form.startsAt) : null
     try {
       await onSubmit({
         code: form.code,
         name: form.name,
         venue: form.venue,
         category: form.category,
-        startsAt: startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt.toISOString() : (null as unknown as string),
+        localStartsAt: form.localStartsAt || (null as unknown as string),
+        timeZone: form.timeZone,
         ticketPrice: numberOrNull(form.ticketPrice) as number,
         seatsAvailable: numberOrNull(form.seatsAvailable) as number,
       })
@@ -65,7 +62,11 @@ export function EventForm({ event, onSubmit }: Props) {
       </SelectField>
       <div className="sm:col-span-2"><TextField label="Name" value={form.name} onChange={set('name')} error={fieldError('name')} /></div>
       <div className="sm:col-span-2"><TextField label="Venue" value={form.venue} onChange={set('venue')} error={fieldError('venue')} /></div>
-      <TextField label="Starts at" type="datetime-local" value={form.startsAt} onChange={set('startsAt')} error={fieldError('startsAt')} />
+      <TextField label="Starts at (venue time)" type="datetime-local" value={form.localStartsAt} onChange={set('localStartsAt')}
+                 error={fieldError('localStartsAt')} />
+      <SelectField label="Venue time zone" value={form.timeZone} onChange={set('timeZone')} error={fieldError('timeZone')}>
+        {zones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+      </SelectField>
       <TextField label="Ticket price (₹)" type="number" min={0} step="0.01" inputMode="decimal" value={form.ticketPrice}
                  onChange={set('ticketPrice')} error={fieldError('ticketPrice')} />
       {!event && (

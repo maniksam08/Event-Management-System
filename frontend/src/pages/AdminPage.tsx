@@ -75,7 +75,7 @@ export function AdminPage() {
                   {categoryOf(event.category).label}, {event.code}
                 </p>
                 <p className="font-display text-lg font-bold">{event.name}</p>
-                <p className="text-ink-soft text-sm">{event.venue}, {formatDateTime(event.startsAt)}</p>
+                <p className="text-ink-soft text-sm">{event.venue}, {formatDateTime(event.startsAt, event.timeZone)}</p>
               </div>
               <p className="text-sm md:w-40 md:text-right">
                 {formatPrice(event.ticketPrice)} per ticket<br />{event.seatsAvailable} seats left

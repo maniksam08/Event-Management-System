@@ -20,7 +20,7 @@ export function EventTicket({ event, now, onBook }: Props) {
         <h3 id={`event-${event.id}`} className="text-xl leading-tight font-bold sm:text-2xl">{event.name}</h3>
         <p className="text-ink-soft">{event.venue}</p>
         <p className="text-ink-soft">
-          <time dateTime={event.startsAt}>{formatDateTime(event.startsAt)}</time>
+          <time dateTime={event.startsAt}>{formatDateTime(event.startsAt, event.timeZone)}</time>
         </p>
         <p className="mt-auto pt-3">
           <span className="text-lg font-semibold">{formatPrice(event.ticketPrice)}</span>

@@ -16,14 +16,14 @@ interface FormState {
 
 const EMPTY: FormState = { name: '', venue: '', category: '', fromDate: '', toDate: '', minPrice: '', maxPrice: '' }
 
-/** Dates are picked as local days; the range covers the whole of both days in the viewer's time zone. */
+/** Dates are sent as plain calendar dates; the API matches them against each event's date at its venue. */
 function toFilters(form: FormState): SearchFilters {
   return {
     name: form.name,
     venue: form.venue,
     category: form.category || undefined,
-    from: form.fromDate ? new Date(`${form.fromDate}T00:00:00`).toISOString() : undefined,
-    to: form.toDate ? new Date(`${form.toDate}T23:59:59.999`).toISOString() : undefined,
+    from: form.fromDate,
+    to: form.toDate,
     minPrice: form.minPrice,
     maxPrice: form.maxPrice,
   }

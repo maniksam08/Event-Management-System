@@ -17,7 +17,9 @@ export interface EventInput {
   name: string
   venue: string
   category: Category
-  startsAt: string
+  /** Wall-clock time at the venue, e.g. 2027-01-10T19:30; the server reads it in timeZone. */
+  localStartsAt: string
+  timeZone: string
   ticketPrice: number
 }
 
@@ -25,7 +27,7 @@ export interface NewEventInput extends EventInput {
   seatsAvailable: number
 }
 
-/** Search filters as typed in the form; blank ones are ignored. */
+/** Search filters as typed in the form; blank ones are ignored. Dates (yyyy-MM-dd) are venue dates. */
 export interface SearchFilters {
   name?: string
   venue?: string

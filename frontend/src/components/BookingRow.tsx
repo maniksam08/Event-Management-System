@@ -15,7 +15,7 @@ export function BookingRow({ booking, onCancel }: Props) {
         <h3 className={`text-lg font-bold ${cancelled ? 'line-through decoration-2' : ''}`}>{booking.eventName}</h3>
         <p className="text-ink-soft">{booking.venue}</p>
         <p className="text-ink-soft">
-          <time dateTime={booking.eventStartsAt}>{formatDateTime(booking.eventStartsAt)}</time>
+          <time dateTime={booking.eventStartsAt}>{formatDateTime(booking.eventStartsAt, booking.eventTimeZone)}</time>
         </p>
       </div>
       <div className="flex items-center gap-6 sm:text-right">
