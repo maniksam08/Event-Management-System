@@ -19,7 +19,7 @@ public class EventTest {
 
     public static Event eventWithSeats(int seats) {
         return new Event(new EventDetails("CODE-1", "Show", "Hall", Category.THEATRE,
-                STARTS_AT, new BigDecimal("100.00")), seats);
+                STARTS_AT, java.time.ZoneId.of("Asia/Kolkata"), new BigDecimal("100.00")), seats);
     }
 
     @Test

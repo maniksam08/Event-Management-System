@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneId;
 
 @Entity
 @Table(name = "events")
@@ -40,6 +41,9 @@ public class Event {
     @Column(name = "starts_at", nullable = false)
     private Instant startsAt;
 
+    @Column(name = "time_zone", nullable = false)
+    private String timeZone;
+
     @Column(name = "ticket_price", nullable = false)
     private BigDecimal ticketPrice;
 
@@ -61,6 +65,7 @@ public class Event {
         this.venue = details.venue();
         this.category = details.category();
         this.startsAt = details.startsAt();
+        this.timeZone = details.timeZone().getId();
         this.ticketPrice = details.ticketPrice();
     }
 
@@ -116,6 +121,10 @@ public class Event {
 
     public Instant getStartsAt() {
         return startsAt;
+    }
+
+    public ZoneId getTimeZone() {
+        return ZoneId.of(timeZone);
     }
 
     public BigDecimal getTicketPrice() {

@@ -4,18 +4,18 @@ import com.pratham.ticketing.common.InvalidRequestException;
 import jakarta.validation.constraints.DecimalMin;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * Optional search filters, bound from query parameters. Every filter is optional and they combine with AND.
- * Date and price ranges include both ends.
+ * Date and price ranges include both ends. Dates are calendar dates at each event's venue: the date on the ticket.
  */
 public record EventSearchCriteria(
         String name,
         String venue,
         Category category,
-        Instant from,
-        Instant to,
+        LocalDate from,
+        LocalDate to,
         @DecimalMin("0") BigDecimal minPrice,
         @DecimalMin("0") BigDecimal maxPrice) {
 

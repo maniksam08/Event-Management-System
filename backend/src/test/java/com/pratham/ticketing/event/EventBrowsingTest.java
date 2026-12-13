@@ -34,8 +34,8 @@ class EventBrowsingTest extends IntegrationTest {
         addEvent(admin, "IPL-FINAL", "IPL Final", "Wankhede Stadium, Mumbai", "SPORTS", 5, 2500);
         // An event that already happened can't be created through the API, so insert it directly.
         jdbc.update("""
-                INSERT INTO events (code, name, venue, category, starts_at, ticket_price, seats_available)
-                VALUES ('OLD-SHOW', 'Yesterday''s Stadium Show', 'Old Stadium', 'CONCERT', ?, 999, 10)
+                INSERT INTO events (code, name, venue, category, starts_at, time_zone, ticket_price, seats_available)
+                VALUES ('OLD-SHOW', 'Yesterday''s Stadium Show', 'Old Stadium', 'CONCERT', ?, 'Asia/Kolkata', 999, 10)
                 """, java.sql.Timestamp.from(NOW.minus(1, ChronoUnit.DAYS)));
         user = userToken("asha@example.com");
     }
