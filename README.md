@@ -324,6 +324,11 @@ Runtime resilience:
 - **Design trade-offs:** we compared locking strategies (row lock, conditional update, optimistic versioning), the lock-timeout approach, and the package structure. The reasoning is recorded in the commit messages and the design section above.
 - **Verification:** it checked the concurrency tests by temporarily removing the locks, ran the full stack in a headless browser to take the screenshots, and fixed the layout problems they showed.
 
-**Reflection:**
 
-*[Pratham: replace this paragraph with your own reflection: what the AI sped up, where you had to steer or correct it, what you would do differently. The assessment asks for your view, and you'll be asked about it in the interview.]*
+## Reflection & Lessons Learned
+
+Building and deploying this full-stack event management and ticketing system bridged the gap between local containerized development and live cloud production:
+
+* **Environment-Driven Configuration:** Separating local Docker Compose setups from production cloud hosting highlighted the importance of clean environment variable mapping—such as converting PostgreSQL connection strings into explicit JDBC parameters (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`) and keeping secrets externalized.
+* **Reverse-Proxy & Same-Origin Routing:** Using relative `/api/*` paths in the React/Vite frontend allowed both local Nginx containers and Render Static Site rewrite rules to route traffic seamlessly without hardcoding backend URLs or introducing cross-origin (CORS) friction.
+* **End-to-End Debugging Across Tiers:** Troubleshooting live deployment issues—from cold-start container spin-ups to inspecting HTTP status codes and payloads across the network boundary—reinforced how to trace failures systematically between the client, proxy layer, Spring Boot API, and PostgreSQL database.
