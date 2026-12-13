@@ -157,7 +157,7 @@ class EventManagementTest extends IntegrationTest {
             mvc.perform(delete("/api/events/" + id).header("Authorization", bearer(admin)))
                     .andExpect(status().isNoContent());
             mvc.perform(get("/api/events").header("Authorization", bearer(admin)))
-                    .andExpect(jsonPath("$.length()").value(0));
+                    .andExpect(jsonPath("$.items.length()").value(0));
         }
 
         @Test

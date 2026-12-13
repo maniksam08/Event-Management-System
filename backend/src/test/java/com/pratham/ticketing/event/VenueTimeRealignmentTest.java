@@ -62,7 +62,7 @@ class VenueTimeRealignmentTest extends IntegrationTest {
                 VENUE_TIME.withHour(9).withMinute(0).toString(), eventId);
 
         mvc.perform(get("/api/events").header("Authorization", bearer(admin)))
-                .andExpect(jsonPath("$[0].localStartsAt").value(VENUE_TIME.withHour(9).withMinute(0) + ":00"));
+                .andExpect(jsonPath("$.items[0].localStartsAt").value(VENUE_TIME.withHour(9).withMinute(0) + ":00"));
     }
 
     @Test
@@ -70,7 +70,7 @@ class VenueTimeRealignmentTest extends IntegrationTest {
         storedMomentIsOneHourOff(eventId);
 
         mvc.perform(get("/api/events").header("Authorization", bearer(admin)))
-                .andExpect(jsonPath("$[0].localStartsAt").value(VENUE_TIME + ":00"));
+                .andExpect(jsonPath("$.items[0].localStartsAt").value(VENUE_TIME + ":00"));
     }
 
     @Test

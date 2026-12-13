@@ -45,7 +45,7 @@ class EventBrowsingTest extends IntegrationTest {
     void the_list_shows_only_upcoming_events_soonest_first() throws Exception {
         browse(get("/api/events"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].code", contains("IPL-FINAL", "ARIJIT-01", "JAVA-SUM-01")));
+                .andExpect(jsonPath("$.items[*].code", contains("IPL-FINAL", "ARIJIT-01", "JAVA-SUM-01")));
     }
 
     @Test
@@ -56,23 +56,23 @@ class EventBrowsingTest extends IntegrationTest {
 
     @Test
     void searching_by_part_of_the_name_ignores_letter_case() throws Exception {
-        search("name", "summit").andExpect(jsonPath("$[*].code", contains("JAVA-SUM-01")));
+        search("name", "summit").andExpect(jsonPath("$.items[*].code", contains("JAVA-SUM-01")));
     }
 
     @Test
     void searching_by_venue_matches_any_venue_containing_the_text() throws Exception {
-        search("venue", "stadium").andExpect(jsonPath("$[*].code", contains("IPL-FINAL", "ARIJIT-01")));
+        search("venue", "stadium").andExpect(jsonPath("$.items[*].code", contains("IPL-FINAL", "ARIJIT-01")));
     }
 
     @Test
     void sql_wildcards_in_search_text_are_treated_as_plain_characters() throws Exception {
-        search("name", "%").andExpect(jsonPath("$.length()").value(0));
-        search("venue", "_").andExpect(jsonPath("$.length()").value(0));
+        search("name", "%").andExpect(jsonPath("$.items.length()").value(0));
+        search("venue", "_").andExpect(jsonPath("$.items.length()").value(0));
     }
 
     @Test
     void searching_by_category() throws Exception {
-        search("category", "SPORTS").andExpect(jsonPath("$[*].code", contains("IPL-FINAL")));
+        search("category", "SPORTS").andExpect(jsonPath("$.items[*].code", contains("IPL-FINAL")));
     }
 
     @Test
@@ -80,31 +80,31 @@ class EventBrowsingTest extends IntegrationTest {
         browse(get("/api/events/search")
                 .param("from", venueDate(7))
                 .param("to", venueDate(15)))
-                .andExpect(jsonPath("$[*].code", contains("ARIJIT-01")));
+                .andExpect(jsonPath("$.items[*].code", contains("ARIJIT-01")));
     }
 
     @Test
     void a_date_range_can_be_open_at_either_end() throws Exception {
-        search("from", venueDate(7)).andExpect(jsonPath("$[*].code", contains("ARIJIT-01", "JAVA-SUM-01")));
-        search("to", venueDate(7)).andExpect(jsonPath("$[*].code", contains("IPL-FINAL")));
+        search("from", venueDate(7)).andExpect(jsonPath("$.items[*].code", contains("ARIJIT-01", "JAVA-SUM-01")));
+        search("to", venueDate(7)).andExpect(jsonPath("$.items[*].code", contains("IPL-FINAL")));
     }
 
     @Test
     void searching_by_price_range_includes_both_ends() throws Exception {
         browse(get("/api/events/search").param("minPrice", "1499").param("maxPrice", "2500"))
-                .andExpect(jsonPath("$[*].code", contains("IPL-FINAL", "ARIJIT-01")));
+                .andExpect(jsonPath("$.items[*].code", contains("IPL-FINAL", "ARIJIT-01")));
     }
 
     @Test
     void filters_combine() throws Exception {
         browse(get("/api/events/search").param("venue", "stadium").param("maxPrice", "2000"))
-                .andExpect(jsonPath("$[*].code", contains("ARIJIT-01")));
+                .andExpect(jsonPath("$.items[*].code", contains("ARIJIT-01")));
     }
 
     @Test
     void searching_without_filters_returns_every_upcoming_event_and_never_past_ones() throws Exception {
         browse(get("/api/events/search"))
-                .andExpect(jsonPath("$[*].code", containsInAnyOrder("IPL-FINAL", "ARIJIT-01", "JAVA-SUM-01")));
+                .andExpect(jsonPath("$.items[*].code", containsInAnyOrder("IPL-FINAL", "ARIJIT-01", "JAVA-SUM-01")));
     }
 
     @Test

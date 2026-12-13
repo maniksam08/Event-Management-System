@@ -163,8 +163,8 @@ class EventTimeZoneTest extends IntegrationTest {
         createEvent(admin, at("LATE-SHOW", ticketDate.atTime(LocalTime.of(1, 0)), "Asia/Kolkata"));
         String asha = userToken("asha@example.com");
 
-        searchDates(asha, ticketDate).andExpect(jsonPath("$[*].code", contains("LATE-SHOW")));
-        searchDates(asha, ticketDate.minusDays(1)).andExpect(jsonPath("$[*].code", empty()));
+        searchDates(asha, ticketDate).andExpect(jsonPath("$.items[*].code", contains("LATE-SHOW")));
+        searchDates(asha, ticketDate.minusDays(1)).andExpect(jsonPath("$.items[*].code", empty()));
     }
 
     private ResultActions searchDates(String token, LocalDate day) throws Exception {
