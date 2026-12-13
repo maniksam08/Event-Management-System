@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { anEvent, aBooking } from '../test/fixtures'
+import { anEvent, aBooking, pageOf } from '../test/fixtures'
 import { fakeApi, renderPage } from '../test/renderPage'
 import { EventsPage } from './EventsPage'
 
@@ -11,7 +11,7 @@ const summit = anEvent({ id: 2, name: 'Java Summit', category: 'CONFERENCE', sta
 describe('EventsPage', () => {
   it('lists the upcoming events', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([concert, summit])
+    api.listEvents.mockResolvedValue(pageOf([concert, summit]))
     renderPage(<EventsPage />, { api })
 
     expect(await screen.findByRole('heading', { name: 'Arijit Singh Live' })).toBeInTheDocument()
@@ -20,8 +20,8 @@ describe('EventsPage', () => {
 
   it('searches with the filters the user filled in', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([concert, summit])
-    api.searchEvents.mockResolvedValue([summit])
+    api.listEvents.mockResolvedValue(pageOf([concert, summit]))
+    api.searchEvents.mockResolvedValue(pageOf([summit]))
     renderPage(<EventsPage />, { api })
     await screen.findByRole('heading', { name: 'Arijit Singh Live' })
 
@@ -34,14 +34,32 @@ describe('EventsPage', () => {
     // dates go as plain calendar dates: the server matches them against each event's venue-local date
     expect(api.searchEvents).toHaveBeenCalledWith(expect.objectContaining({
       name: 'summit', category: 'CONFERENCE', from: '2099-04-10', to: '2099-04-12',
-    }))
+    }), 0, expect.any(AbortSignal))
     expect(await screen.findByText('1 event found')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Arijit Singh Live' })).not.toBeInTheDocument()
   })
 
+  it('shows the first page with the full count, and loads more on request until the last page', async () => {
+    const first = Array.from({ length: 20 }, (_, i) => anEvent({ id: i + 1, name: `Show ${i + 1}`, startsAt: '2099-05-01T14:00:00Z' }))
+    const rest = Array.from({ length: 5 }, (_, i) => anEvent({ id: i + 21, name: `Show ${i + 21}`, startsAt: '2099-06-01T14:00:00Z' }))
+    const api = fakeApi()
+    api.listEvents.mockResolvedValueOnce(pageOf(first, { totalItems: 25 }))
+      .mockResolvedValueOnce(pageOf(rest, { page: 1, totalItems: 25 }))
+    renderPage(<EventsPage />, { api })
+
+    expect(await screen.findByText('25 upcoming events')).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(20)
+    await userEvent.click(screen.getByRole('button', { name: 'Show more events' }))
+
+    expect(api.listEvents).toHaveBeenLastCalledWith(1)
+    expect(await screen.findByRole('heading', { name: 'Show 25' })).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(25)
+    expect(screen.queryByRole('button', { name: 'Show more events' })).not.toBeInTheDocument()
+  })
+
   it('says so plainly when there are no events at all', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([])
+    api.listEvents.mockResolvedValue(pageOf([]))
     renderPage(<EventsPage />, { api })
 
     expect(await screen.findByText('No upcoming events yet. Check back soon.')).toBeInTheDocument()
@@ -49,8 +67,8 @@ describe('EventsPage', () => {
 
   it('suggests loosening the filters when a search finds nothing', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([concert])
-    api.searchEvents.mockResolvedValue([])
+    api.listEvents.mockResolvedValue(pageOf([concert]))
+    api.searchEvents.mockResolvedValue(pageOf([]))
     renderPage(<EventsPage />, { api })
     await screen.findByRole('heading', { name: 'Arijit Singh Live' })
 
@@ -62,7 +80,7 @@ describe('EventsPage', () => {
 
   it('books tickets, confirms it and shows the new seat count', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValueOnce([concert]).mockResolvedValueOnce([{ ...concert, seatsAvailable: 18 }])
+    api.listEvents.mockResolvedValue(pageOf([concert]))
     api.bookTickets.mockResolvedValue(aBooking({ tickets: 2 }))
     renderPage(<EventsPage />, { api })
 
@@ -80,7 +98,7 @@ describe('EventsPage', () => {
 
   it('shows an error with a way to retry when events fail to load', async () => {
     const api = fakeApi()
-    api.listEvents.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce([concert])
+    api.listEvents.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(pageOf([concert]))
     renderPage(<EventsPage />, { api })
 
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))

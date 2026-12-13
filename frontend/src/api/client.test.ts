@@ -42,9 +42,28 @@ describe('API client', () => {
   it('leaves out search filters that are empty', async () => {
     fetchMock.mockResolvedValue(json(200, []))
 
-    await api.searchEvents({ name: 'summit', venue: '', category: undefined, minPrice: '100' })
+    await api.searchEvents({ name: 'summit', venue: '', category: undefined, minPrice: '100' }, 0)
 
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/events/search?name=summit&minPrice=100')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/events/search?name=summit&minPrice=100&page=0&size=20')
+  })
+
+  it('asks for one page of events at a time', async () => {
+    fetchMock.mockResolvedValue(json(200, { items: [], page: 1, size: 20, totalItems: 25, totalPages: 2 }))
+
+    const page = await api.listEvents(1)
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/events?page=1&size=20')
+    expect(page.totalItems).toBe(25)
+  })
+
+  it('passes an abort signal through, and an aborted request stays an abort rather than a network error', async () => {
+    const controller = new AbortController()
+    fetchMock.mockRejectedValue(new DOMException('The user aborted a request.', 'AbortError'))
+
+    const error = await api.listEvents(0, controller.signal).catch((e: unknown) => e)
+
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+    expect(error).toMatchObject({ name: 'AbortError' })
   })
 
   it('treats 204 No Content as success with no body', async () => {
@@ -65,7 +84,7 @@ describe('API client', () => {
   it('explains a network failure in plain words', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
-    await expect(api.listEvents()).rejects.toMatchObject({
+    await expect(api.listEvents(0)).rejects.toMatchObject({
       status: 0, message: "Can't reach the server. Check your connection and try again.",
     })
   })

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { anEvent } from '../test/fixtures'
+import { anEvent, pageOf } from '../test/fixtures'
 import { admin, fakeApi, renderPage } from '../test/renderPage'
 import { AdminPage } from './AdminPage'
 
@@ -22,9 +22,23 @@ async function fillNewEvent() {
 }
 
 describe('AdminPage', () => {
+  it('loads more events on request', async () => {
+    const api = fakeApi()
+    const later = anEvent({ id: 2, code: 'LATER-01', name: 'Later Show', startsAt: '2099-09-10T14:00:00Z' })
+    api.listEvents.mockResolvedValueOnce(pageOf([concert], { size: 1, totalItems: 2 }))
+      .mockResolvedValueOnce(pageOf([later], { page: 1, size: 1, totalItems: 2 }))
+    renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Show more events' }))
+
+    expect(await screen.findByText('Later Show')).toBeInTheDocument()
+    expect(screen.getByText('Arijit Singh Live')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show more events' })).not.toBeInTheDocument()
+  })
+
   it('offers Indian time even where the browser only knows it by its old name', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([])
+    api.listEvents.mockResolvedValue(pageOf([]))
     renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
 
     await userEvent.click(await screen.findByRole('button', { name: 'New event' }))
@@ -34,7 +48,7 @@ describe('AdminPage', () => {
 
   it('adds a new event', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([])
+    api.listEvents.mockResolvedValue(pageOf([]))
     api.createEvent.mockResolvedValue(anEvent({ id: 5, name: 'Java Summit' }))
     renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
 
@@ -51,7 +65,7 @@ describe('AdminPage', () => {
 
   it("shows the server's reason, e.g. a duplicate event code", async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([])
+    api.listEvents.mockResolvedValue(pageOf([]))
     api.createEvent.mockRejectedValue(new ApiError(409, 'Event code JAVA-01 is already in use'))
     renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
 
@@ -64,7 +78,7 @@ describe('AdminPage', () => {
 
   it('edits an event without touching its seats', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([concert])
+    api.listEvents.mockResolvedValue(pageOf([concert]))
     api.updateEvent.mockResolvedValue({ ...concert, venue: 'New Venue' })
     renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
 
@@ -84,7 +98,7 @@ describe('AdminPage', () => {
 
   it('adds seats to an event', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([concert])
+    api.listEvents.mockResolvedValue(pageOf([concert]))
     api.addSeats.mockResolvedValue({ ...concert, seatsAvailable: 70 })
     renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
 
@@ -99,7 +113,7 @@ describe('AdminPage', () => {
 
   it('retries adding seats with the same key after a failure', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([concert])
+    api.listEvents.mockResolvedValue(pageOf([concert]))
     api.addSeats.mockRejectedValueOnce(new ApiError(503, 'This event is very busy right now. Please try again.'))
       .mockResolvedValueOnce({ ...concert, seatsAvailable: 70 })
     renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
@@ -117,7 +131,7 @@ describe('AdminPage', () => {
 
   it('deletes an event after confirmation, or explains why it cannot', async () => {
     const api = fakeApi()
-    api.listEvents.mockResolvedValue([concert])
+    api.listEvents.mockResolvedValue(pageOf([concert]))
     api.deleteEvent.mockRejectedValue(new ApiError(409, 'Event has 3 confirmed booking(s) and cannot be deleted'))
     renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
 
