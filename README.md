@@ -14,7 +14,7 @@ Built test-first: every feature started as a failing test, and the git history s
 | **Tests** | JUnit 5 + MockMvc against a real PostgreSQL; Vitest + Testing Library |
 | **Delivery** | Docker (API + nginx), docker-compose, GitHub Actions CI/CD to GHCR |
 
-**Test results:** 100 backend tests (97.1% line, 90.4% branch coverage) and 66 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
+**Test results:** 109 backend tests (97.1% line, 91.2% branch coverage) and 69 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
 
 > **A note on the backend language.** The kata lists Node/TypeScript, Python or Ruby for the backend. I chose Java + Spring Boot on purpose: it is the stack I know best and the one named first in the job description. That let me spend the time on TDD discipline and design quality rather than on learning a framework. Everything else follows the brief.
 
@@ -196,7 +196,7 @@ The lock keeps the rules in plain, unit-tested Java.
 
 ## How it was built (TDD)
 
-The history has 58 commits: **23 RED → 23 GREEN, 4 REFACTOR**, plus scaffold, a UI polish pass, delivery, a security-header fix, demo data and docs.
+The history has 60 commits: **23 RED → 23 GREEN, 4 REFACTOR**, plus scaffold, a UI polish pass, delivery, a security-header fix, demo data, one commit of regression tests and docs.
 
 ```bash
 git log --oneline --reverse          # the whole journey
@@ -217,6 +217,7 @@ Places where a test changed the design, all recorded in the commit messages:
 - A frontend empty-state test encoded wrong copy and was split into two scenarios.
 - A review after the first version found that a retried booking could book twice. Idempotency keys were added test-first (`97ec48e` onwards). The frontend cycle also caught that `crypto.randomUUID()` doesn't exist on plain-http pages, so keys now have a fallback.
 - Venue time zones were added test-first after a review found that the admin's browser converted typed times using the *admin's* zone. Two follow-up findings came from tests: the first date-search query compared a timestamp with a date and lost 1:00 am shows; and Jackson's lenient parsing silently truncated a `Z`-marked time.
+- After the main work, a review listed edge cases that worked but weren't proven: daylight-saving "fall back", editing into the past, retrying after a cancellation, open-ended date ranges, bad tokens, and older browsers. They were added as regression tests in one commit, labelled as such because they passed on the first run rather than being red first. The token tests include a valid control token, so each refusal is for the stated reason.
 - A real nginx check showed the security headers never reached the app pages: nginx drops inherited `add_header` lines in any block that sets its own. They are now included per location, together with the CSP.
 
 ---

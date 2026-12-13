@@ -4,10 +4,10 @@ Generated from the actual result files of a local run (`mvn verify` against Post
 
 | Suite | Tests | Passed | Failed | Line coverage | Branch coverage |
 |---|---|---|---|---|---|
-| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 100 | 100 | 0 | 97.1% | 90.4% |
-| Frontend (Vitest, Testing Library) | 66 | 66 | 0 | 86.4% | 80.2% |
+| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 109 | 109 | 0 | 97.1% | 91.2% |
+| Frontend (Vitest, Testing Library) | 69 | 69 | 0 | 86.4% | 80.6% |
 
-Backend suite time: 36s (includes three concurrency tests and one deliberate 2-second lock timeout).
+Backend suite time: 40s (includes three concurrency tests and one deliberate 2-second lock timeout).
 
 ## Backend scenarios
 
@@ -41,6 +41,16 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 - ✅ invalid details are rejected with a reason for each field
 - ✅ a new visitor gets a user account and a token
 - ✅ the password is never stored in plain text
+
+</details>
+
+<details><summary><b>Feature: only valid tokens are accepted</b> (5/5 passed)</summary>
+
+- ✅ an expired token is refused
+- ✅ a valid token is accepted
+- ✅ a token whose contents were changed is refused
+- ✅ something that is not a token is refused
+- ✅ a token signed with another key is refused
 
 </details>
 
@@ -92,7 +102,7 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
-<details><summary><b>Feature: retrying a booking never books twice</b> (8/8 passed)</summary>
+<details><summary><b>Feature: retrying a booking never books twice</b> (9/9 passed)</summary>
 
 - ✅ different keys are different bookings
 - ✅ sending the same booking twice with one key books once and replays the first answer
@@ -100,6 +110,7 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 - ✅ a key that is not a uuid is a bad request
 - ✅ reusing a key for different details is refused and changes nothing
 - ✅ ten simultaneous retries with one key still book once
+- ✅ retrying after the booking was cancelled replays the cancelled booking instead of booking again
 - ✅ a refused booking does not use up its key
 - ✅ the key is optional for clients that do not send one
 
@@ -124,7 +135,7 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
-<details><summary><b>Feature: a user browses and searches upcoming events</b> (12/12 passed)</summary>
+<details><summary><b>Feature: a user browses and searches upcoming events</b> (13/13 passed)</summary>
 
 - ✅ a range whose start is after its end is rejected
 - ✅ searching by category
@@ -135,6 +146,7 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 - ✅ searching by part of the name ignores letter case
 - ✅ events are only visible to signed in users
 - ✅ sql wildcards in search text are treated as plain characters
+- ✅ a date range can be open at either end
 - ✅ malformed filters are rejected
 - ✅ searching by venue matches any venue containing the text
 - ✅ filters combine
@@ -183,15 +195,17 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
-<details><summary><b>Feature: event times are venue times</b> (9/9 passed)</summary>
+<details><summary><b>Feature: event times are venue times</b> (11/11 passed)</summary>
 
 - ✅ a clock time that does not exist at the venue is rejected
 - ✅ a venue time carrying a utc marker or offset is refused rather than misread
 - ✅ the same clock time at a venue in another zone is a different moment
+- ✅ an event cannot be moved into the past
 - ✅ bookings show the venue time zone
 - ✅ moving an event to a venue in another zone keeps its clock time and moves the moment
 - ✅ searching by date uses the date printed on the ticket not the utc date
 - ✅ the time zone must be a real region not a fixed offset
+- ✅ in the hour repeated when clocks go back the earlier moment is used
 - ✅ the past is judged by the clock at the venue
 - ✅ the admin enters venue time and it is stored as the exact moment
 
@@ -218,38 +232,6 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 - ✅ explains a network failure in plain words
 - ✅ signs the user out when a signed-in request comes back 401 (expired session)
 - ✅ does not sign anyone out when a login attempt is refused
-
-</details>
-
-<details><summary><b>lib/bookingRules.test.ts</b> (13/13 passed)</summary>
-
-- ✅ allows booking an upcoming event with seats left
-- ✅ refuses a sold-out event
-- ✅ refuses an event that has started, even at the exact start time
-- ✅ reports "already started" before "sold out" when both are true
-- ✅ accepts a whole number from 1 up to the seats available
-- ✅ rejects "" as not a whole number of at least 1
-- ✅ rejects "0" as not a whole number of at least 1
-- ✅ rejects "-2" as not a whole number of at least 1
-- ✅ rejects "2.5" as not a whole number of at least 1
-- ✅ rejects "abc" as not a whole number of at least 1
-- ✅ rejects "1e2" as not a whole number of at least 1
-- ✅ rejects " " as not a whole number of at least 1
-- ✅ rejects more tickets than seats available
-
-</details>
-
-<details><summary><b>lib/format.test.ts</b> (2/2 passed)</summary>
-
-- ✅ shows the time on the venue's clock, with the zone, whatever the viewer's own zone
-- ✅ shows whole rupees without paise and keeps paise when there are any
-
-</details>
-
-<details><summary><b>lib/idempotencyKey.test.ts</b> (2/2 passed)</summary>
-
-- ✅ returns a random v4 UUID
-- ✅ still works where crypto.randomUUID is missing (plain http on a LAN address)
 
 </details>
 
@@ -336,6 +318,46 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 
 - ✅ creates the account and signs the user straight in
 - ✅ shows the reason next to each field the server rejected
+
+</details>
+
+<details><summary><b>lib/bookingRules.test.ts</b> (13/13 passed)</summary>
+
+- ✅ allows booking an upcoming event with seats left
+- ✅ refuses a sold-out event
+- ✅ refuses an event that has started, even at the exact start time
+- ✅ reports "already started" before "sold out" when both are true
+- ✅ accepts a whole number from 1 up to the seats available
+- ✅ rejects "" as not a whole number of at least 1
+- ✅ rejects "0" as not a whole number of at least 1
+- ✅ rejects "-2" as not a whole number of at least 1
+- ✅ rejects "2.5" as not a whole number of at least 1
+- ✅ rejects "abc" as not a whole number of at least 1
+- ✅ rejects "1e2" as not a whole number of at least 1
+- ✅ rejects " " as not a whole number of at least 1
+- ✅ rejects more tickets than seats available
+
+</details>
+
+<details><summary><b>lib/format.test.ts</b> (2/2 passed)</summary>
+
+- ✅ shows the time on the venue's clock, with the zone, whatever the viewer's own zone
+- ✅ shows whole rupees without paise and keeps paise when there are any
+
+</details>
+
+<details><summary><b>lib/idempotencyKey.test.ts</b> (2/2 passed)</summary>
+
+- ✅ returns a random v4 UUID
+- ✅ still works where crypto.randomUUID is missing (plain http on a LAN address)
+
+</details>
+
+<details><summary><b>lib/timeZones.test.ts</b> (3/3 passed)</summary>
+
+- ✅ lists region zones sorted, without fixed-offset Etc/ zones
+- ✅ still offers Indian time and the event's own zone in browsers without a zone list
+- ✅ never lists a zone twice
 
 </details>
 
