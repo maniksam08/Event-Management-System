@@ -14,7 +14,7 @@ Built test-first: every feature started as a failing test, and the git history s
 | **Tests** | JUnit 5 + MockMvc against a real PostgreSQL; Vitest + Testing Library |
 | **Delivery** | Docker (API + nginx), docker-compose, GitHub Actions CI/CD to GHCR |
 
-**Test results:** 91 backend tests (96.9% line, 92.6% branch coverage) and 63 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
+**Test results:** 100 backend tests (97.1% line, 90.4% branch coverage) and 66 frontend tests, all passing. Full list in the [test report](docs/test-report.md).
 
 > **A note on the backend language.** The kata lists Node/TypeScript, Python or Ruby for the backend. I chose Java + Spring Boot on purpose: it is the stack I know best and the one named first in the job description. That let me spend the time on TDD discipline and design quality rather than on learning a framework. Everything else follows the brief.
 
@@ -97,8 +97,8 @@ All endpoints except register and login need `Authorization: Bearer <token>`.
 | POST | `/api/auth/register` | anyone | `{name, email, password}` → `201 {token, expiresAt, user}` |
 | POST | `/api/auth/login` | anyone | `{email, password}` → `200 {token, expiresAt, user}` |
 | GET | `/api/events` | signed in | Upcoming events, soonest first |
-| GET | `/api/events/search` | signed in | Query: `name`, `venue` (partial, case-insensitive), `category`, `from`, `to` (ISO-8601 instants), `minPrice`, `maxPrice`. All optional and combined with AND; ranges include both ends. |
-| POST | `/api/events` | admin | `{code, name, venue, category, startsAt, ticketPrice, seatsAvailable}` |
+| GET | `/api/events/search` | signed in | Query: `name`, `venue` (partial, case-insensitive), `category`, `from`, `to` (dates such as `2027-01-10`, matched to the date at each event's venue), `minPrice`, `maxPrice`. All optional and combined with AND; ranges include both ends. |
+| POST | `/api/events` | admin | `{code, name, venue, category, localStartsAt, timeZone, ticketPrice, seatsAvailable}`, where `localStartsAt` is venue wall-clock time (`2027-01-10T19:30`) and `timeZone` an IANA region (`Asia/Kolkata`). Responses add `startsAt` (the exact UTC moment), `timeZone` and `localStartsAt`. |
 | PUT | `/api/events/{id}` | admin | Same fields minus `seatsAvailable` |
 | DELETE | `/api/events/{id}` | admin | `204`; `409` while the event has confirmed bookings |
 | POST | `/api/events/{id}/add-seats` | admin | `{seats}`; optional `Idempotency-Key` header (see below) |
@@ -131,6 +131,7 @@ Every error has the same [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) shap
 | Only the owner cancels, only before start, never twice; tickets go back | `Booking.cancel` | `BookingTest`, `CancelBookingTest` |
 | No overselling under concurrency | Event row lock (`SELECT … FOR UPDATE`) | `ConcurrentBookingTest`: 20 users, 5 seats, exactly 5 succeed |
 | A double cancel returns tickets once | Same event lock | `CancelBookingTest` |
+| Event times are venue times | `localStartsAt` + `timeZone` converted with `java.time`; `@ValidVenueTime` / `@RegionTimeZone` | `EventTimeZoneTest` |
 | A retried booking (lost response) never books twice | `Idempotency-Key`, checked after the event lock, plus a unique index on (user, key) | `IdempotentBookingTest`, incl. 10 simultaneous retries |
 | A retried add-seats never adds twice; every addition is audited | `seat_additions` table with the same pattern | `IdempotentAddSeatsTest` |
 | Admin-only actions | `@PreAuthorize("hasRole('ADMIN')")` | 403/401 scenarios in each admin test |
@@ -161,7 +162,16 @@ The lock keeps the rules in plain, unit-tested Java.
 
 **Time is injected.** A single `Clock` bean decides "now" for upcoming events, booking, cancelling and token expiry. The frontend refreshes its own "now" every 30 seconds, so a Book button turns into "Already started" on an open page.
 
-**Money and time types.** Money is `BigDecimal` / `NUMERIC(10,2)`, never floating point. Times are `Instant` / `TIMESTAMPTZ` in UTC, and the browser shows them in the viewer's time zone. Date-range search sends local days as UTC instants.
+**Money is exact.** `BigDecimal` / `NUMERIC(10,2)`, never floating point.
+
+**Event times are venue times.** An event starts at a wall-clock time at its venue, so it stores two things: the exact moment (`starts_at`, `TIMESTAMPTZ` in UTC), used for "upcoming", the booking cut-off and sorting, and the venue's IANA zone (`time_zone`). Every screen shows the venue's clock with its zone ("7:30 pm IST"), wherever the viewer or the admin is.
+
+- **Input:** admins type venue time and pick the venue's zone, and the server converts it with `java.time`. Browsers do no conversion, so an admin abroad can't shift a show by their own offset.
+- **Real regions only:** zones must be IANA regions. Fixed offsets (`+05:30`) and abbreviations (`IST`) are refused, because they can't follow daylight saving or are ambiguous.
+- **Daylight saving:** a time that the clocks skip (01:30 on the UK's spring-forward night) is rejected. A repeated hour uses the earlier moment.
+- **"In the past" is judged at the venue,** against the injected `Clock`. `@Future` on a local time would use the server's zone instead.
+- **Strict parsing:** a venue time sent with `Z` or an offset is refused instead of being silently truncated.
+- **Date search** matches whole venue-local days in SQL (`timezone(time_zone, starts_at)`), so a 1:00 am show is found under the date on its ticket.
 
 **Security details:**
 - BCrypt hashing; passwords are capped at 72 characters, BCrypt's real limit.
@@ -186,7 +196,7 @@ The lock keeps the rules in plain, unit-tested Java.
 
 ## How it was built (TDD)
 
-The history has 50 commits: **20 RED → 20 GREEN, 4 REFACTOR**, plus scaffold, a UI polish pass, delivery, a security-header fix and docs.
+The history has 58 commits: **23 RED → 23 GREEN, 4 REFACTOR**, plus scaffold, a UI polish pass, delivery, a security-header fix, demo data and docs.
 
 ```bash
 git log --oneline --reverse          # the whole journey
@@ -206,6 +216,7 @@ Places where a test changed the design, all recorded in the commit messages:
 - The lock-timeout test first hung the build (a thread blocked in a JDBC read can't be interrupted) and was rewritten to fail cleanly.
 - A frontend empty-state test encoded wrong copy and was split into two scenarios.
 - A review after the first version found that a retried booking could book twice. Idempotency keys were added test-first (`97ec48e` onwards). The frontend cycle also caught that `crypto.randomUUID()` doesn't exist on plain-http pages, so keys now have a fallback.
+- Venue time zones were added test-first after a review found that the admin's browser converted typed times using the *admin's* zone. Two follow-up findings came from tests: the first date-search query compared a timestamp with a date and lost 1:00 am shows; and Jackson's lenient parsing silently truncated a `Z`-marked time.
 - A real nginx check showed the security headers never reached the app pages: nginx drops inherited `add_header` lines in any block that sets its own. They are now included per location, together with the CSP.
 
 ---
@@ -221,7 +232,8 @@ backend/
     common/      ApiException family + one RFC 7807 handler
     config/      security, JWT and clock configuration
   src/main/resources/db/migration/   V1 users, V2 events, V3 bookings,
-                                     V4 booking idempotency key, V5 seat additions (audit + key)
+                                     V4 booking idempotency key, V5 seat additions (audit + key),
+                                     V6 venue time zone
   src/test/java/...                  scenario tests (same packages) + support/
 frontend/
   src/api/         typed client + response types

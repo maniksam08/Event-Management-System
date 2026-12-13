@@ -4,8 +4,8 @@ Generated from the actual result files of a local run (`mvn verify` against Post
 
 | Suite | Tests | Passed | Failed | Line coverage | Branch coverage |
 |---|---|---|---|---|---|
-| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 91 | 91 | 0 | 96.9% | 92.6% |
-| Frontend (Vitest, Testing Library) | 63 | 63 | 0 | 86.3% | 79.2% |
+| Backend (JUnit 5, Spring Boot, real PostgreSQL) | 100 | 100 | 0 | 97.1% | 90.4% |
+| Frontend (Vitest, Testing Library) | 66 | 66 | 0 | 86.4% | 80.2% |
 
 Backend suite time: 36s (includes three concurrency tests and one deliberate 2-second lock timeout).
 
@@ -183,6 +183,20 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
+<details><summary><b>Feature: event times are venue times</b> (9/9 passed)</summary>
+
+- ✅ a clock time that does not exist at the venue is rejected
+- ✅ a venue time carrying a utc marker or offset is refused rather than misread
+- ✅ the same clock time at a venue in another zone is a different moment
+- ✅ bookings show the venue time zone
+- ✅ moving an event to a venue in another zone keeps its clock time and moves the moment
+- ✅ searching by date uses the date printed on the ticket not the utc date
+- ✅ the time zone must be a real region not a fixed offset
+- ✅ the past is judged by the clock at the venue
+- ✅ the admin enters venue time and it is stored as the exact moment
+
+</details>
+
 <details><summary><b>Feature: retrying 'add seats' never adds them twice</b> (4/4 passed)</summary>
 
 - ✅ ten simultaneous retries with one key add the seats once
@@ -222,6 +236,13 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 - ✅ rejects "1e2" as not a whole number of at least 1
 - ✅ rejects " " as not a whole number of at least 1
 - ✅ rejects more tickets than seats available
+
+</details>
+
+<details><summary><b>lib/format.test.ts</b> (2/2 passed)</summary>
+
+- ✅ shows the time on the venue's clock, with the zone, whatever the viewer's own zone
+- ✅ shows whole rupees without paise and keeps paise when there are any
 
 </details>
 
@@ -273,8 +294,9 @@ Backend suite time: 36s (includes three concurrency tests and one deliberate 2-s
 
 </details>
 
-<details><summary><b>pages/AdminPage.test.tsx</b> (6/6 passed)</summary>
+<details><summary><b>pages/AdminPage.test.tsx</b> (7/7 passed)</summary>
 
+- ✅ offers Indian time even where the browser only knows it by its old name
 - ✅ adds a new event
 - ✅ shows the server's reason, e.g. a duplicate event code
 - ✅ edits an event without touching its seats
