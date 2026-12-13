@@ -13,6 +13,7 @@ describe('EventTicket', () => {
     expect(screen.getByRole('heading', { name: 'Arijit Singh Live' })).toBeInTheDocument()
     expect(screen.getByText('JLN Stadium, Delhi')).toBeInTheDocument()
     expect(screen.getByText('₹1,499')).toBeInTheDocument()
+    expect(screen.getByText('Wed 10 Mar 2027, 7:30 pm IST')).toBeInTheDocument()
     expect(screen.getByText('20')).toBeInTheDocument()
     expect(screen.getByText('seats left')).toBeInTheDocument()
   })

@@ -10,6 +10,7 @@ describe('BookingRow', () => {
 
     expect(screen.getByRole('heading', { name: 'Arijit Singh Live' })).toBeInTheDocument()
     expect(screen.getByText('2 tickets')).toBeInTheDocument()
+    expect(screen.getByText('Wed 10 Mar 2027, 7:30 pm IST')).toBeInTheDocument()
     expect(screen.getByText('₹2,998')).toBeInTheDocument()
   })
 

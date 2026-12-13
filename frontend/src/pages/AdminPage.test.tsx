@@ -6,19 +6,32 @@ import { anEvent } from '../test/fixtures'
 import { admin, fakeApi, renderPage } from '../test/renderPage'
 import { AdminPage } from './AdminPage'
 
-const concert = anEvent({ id: 1, code: 'ARJ-01', startsAt: '2099-03-10T14:00:00Z', seatsAvailable: 20 })
+const concert = anEvent({
+  id: 1, code: 'ARJ-01', startsAt: '2099-03-10T14:00:00Z', localStartsAt: '2099-03-10T19:30:00', seatsAvailable: 20,
+})
 
 async function fillNewEvent() {
   await userEvent.type(screen.getByLabelText('Event code'), 'JAVA-01')
   await userEvent.type(screen.getByLabelText('Name'), 'Java Summit')
   await userEvent.type(screen.getByLabelText('Venue'), 'Bangalore International Centre')
   await userEvent.selectOptions(screen.getByLabelText('Category'), 'CONFERENCE')
-  await userEvent.type(screen.getByLabelText('Starts at'), '2099-05-01T10:00')
+  await userEvent.type(screen.getByLabelText('Starts at (venue time)'), '2099-05-01T10:00')
+  await userEvent.selectOptions(screen.getByLabelText('Venue time zone'), 'Europe/London')
   await userEvent.type(screen.getByLabelText('Ticket price (₹)'), '4999')
   await userEvent.type(screen.getByLabelText('Seats'), '300')
 }
 
 describe('AdminPage', () => {
+  it('offers Indian time even where the browser only knows it by its old name', async () => {
+    const api = fakeApi()
+    api.listEvents.mockResolvedValue([])
+    renderPage(<AdminPage />, { api, user: admin, path: '/admin' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New event' }))
+
+    expect(screen.getByRole('option', { name: 'Asia/Kolkata' })).toBeInTheDocument()
+  })
+
   it('adds a new event', async () => {
     const api = fakeApi()
     api.listEvents.mockResolvedValue([])
@@ -31,7 +44,7 @@ describe('AdminPage', () => {
 
     expect(api.createEvent).toHaveBeenCalledWith({
       code: 'JAVA-01', name: 'Java Summit', venue: 'Bangalore International Centre', category: 'CONFERENCE',
-      startsAt: new Date('2099-05-01T10:00').toISOString(), ticketPrice: 4999, seatsAvailable: 300,
+      localStartsAt: '2099-05-01T10:00', timeZone: 'Europe/London', ticketPrice: 4999, seatsAvailable: 300,
     })
     expect(await screen.findByRole('status')).toHaveTextContent('Added Java Summit.')
   })
@@ -57,11 +70,15 @@ describe('AdminPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Arijit Singh Live' }))
     expect(screen.queryByLabelText('Seats')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Starts at (venue time)')).toHaveValue('2099-03-10T19:30')
+    expect(screen.getByLabelText('Venue time zone')).toHaveValue('Asia/Kolkata')
     await userEvent.clear(screen.getByLabelText('Venue'))
     await userEvent.type(screen.getByLabelText('Venue'), 'New Venue')
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-    expect(api.updateEvent).toHaveBeenCalledWith(1, expect.objectContaining({ venue: 'New Venue', code: 'ARJ-01' }))
+    expect(api.updateEvent).toHaveBeenCalledWith(1, expect.objectContaining({
+      venue: 'New Venue', code: 'ARJ-01', localStartsAt: '2099-03-10T19:30', timeZone: 'Asia/Kolkata',
+    }))
     expect(await screen.findByRole('status')).toHaveTextContent('Saved Arijit Singh Live.')
   })
 

@@ -27,9 +27,14 @@ describe('EventsPage', () => {
 
     await userEvent.type(screen.getByLabelText('Event name'), 'summit')
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'CONFERENCE')
+    await userEvent.type(screen.getByLabelText('From'), '2099-04-10')
+    await userEvent.type(screen.getByLabelText('To'), '2099-04-12')
     await userEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-    expect(api.searchEvents).toHaveBeenCalledWith(expect.objectContaining({ name: 'summit', category: 'CONFERENCE' }))
+    // dates go as plain calendar dates: the server matches them against each event's venue-local date
+    expect(api.searchEvents).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'summit', category: 'CONFERENCE', from: '2099-04-10', to: '2099-04-12',
+    }))
     expect(await screen.findByText('1 event found')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Arijit Singh Live' })).not.toBeInTheDocument()
   })
